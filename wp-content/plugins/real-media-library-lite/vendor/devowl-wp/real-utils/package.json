@@ -1,6 +1,6 @@
 {
     "name": "@devowl-wp/real-utils",
-    "version": "1.14.38",
+    "version": "1.15.0",
     "private": true,
     "description": "Create about page, rating and newsletter input for WP Real plugins.",
     "homepage": "https://devowl.io",
@@ -81,7 +81,7 @@
             "de_DE_formal": "de@formal",
             "de_CH": false,
             "de_CH_informal": false,
-            "nb_NO": "nb_NO",
+            "nb_NO": "nb",
             "ru_RU": "ru@formal",
             "uk": "uk",
             "fr_FR": "fr@formal",
@@ -129,7 +129,7 @@
             "es@formal": 100,
             "da": 100,
             "sv": 100,
-            "nb_NO": 100,
+            "nb": 100,
             "cs": 100,
             "pt@formal": 100,
             "hu": 100,
@@ -165,7 +165,7 @@
             "sv": [
                 "deepl"
             ],
-            "nb_NO": [
+            "nb": [
                 "deepl"
             ],
             "cs": [
@@ -269,7 +269,7 @@
                 "sourceFolder": "lib",
                 "languageFolder": "languages/frontend",
                 "extractCmd": "dowl run --silent wp:weak i18n make-pot lib languages/frontend/real-utils.pot --skip-js --headers='{\"POT-Creation-Date\":\"n/a\",\"Project-Id-Version\":\"n/a\"}' --ignore-domain --merge=$(find $(test \"$NODE_ENV\" = \"production\" && echo \"dist\" || echo \"dev\") -maxdepth 1 -name '*.pot' -type f | tr '\\n' ',' | sed 's/,$//')",
-                "afterPullCmd": "rm -rf languages/frontend/json && dowl run --silent wp i18n make-json languages/frontend languages/frontend/json --no-purge"
+                "afterPullCmd": "rm -rf languages/frontend/json && dowl run --silent wp i18n make-json languages/frontend languages/frontend/json"
             }
         }
     },

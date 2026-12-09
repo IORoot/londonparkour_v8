@@ -3,6 +3,7 @@
 namespace MatthiasWeb\RealMediaLibrary\Vendor\MatthiasWeb\Utils;
 
 use MO;
+use ReflectionClass;
 use Translation_Entry;
 use WP_Error;
 use WP_Textdomain_Registry;
@@ -142,6 +143,16 @@ trait Localization
                 $mo->headers = $data['headers'];
                 foreach ($data['entries'] as $key => $entry) {
                     $mo->entries[$key] = new Translation_Entry($entry);
+                }
+                // TranslatePress keeps gettext only when MO::get_filename() ends in `<locale>.mo`.
+                // That private property is normally set by import_from_file(); mirror it on cache hits.
+                // setAccessible is required on PHP 7.4 / 8.0 (RCB Requires PHP: 7.4.0); no-op on 8.1+.
+                // See https://app.clickup.com/t/869fq01k4
+                $moReflection = new ReflectionClass($mo);
+                if ($moReflection->hasProperty('filename')) {
+                    $filenameProperty = $moReflection->getProperty('filename');
+                    $filenameProperty->setAccessible(\true);
+                    $filenameProperty->setValue($mo, (string) ($data['file'] ?? $mofile));
                 }
             }
             if (isset($l10n[$domain])) {

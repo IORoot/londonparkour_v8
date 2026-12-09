@@ -63,6 +63,9 @@ class WelcomePage
         // phpcs:enable
         $isWpCli = \defined('WP_CLI') && \constant('WP_CLI');
         if (!$fromBulkAction && !$isWpCli && $plugin === \plugin_basename($this->getInitiator()->getPluginFile())) {
+            if ($this->isPromptSuppressed('welcome-redirect')) {
+                return;
+            }
             $redirectState = TransientHandler::get($this->getInitiator(), TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE, TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE_NOT_REGISTERED);
             if ($redirectState === TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE_NOT_REGISTERED) {
                 TransientHandler::set($this->getInitiator(), TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE, TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE_AWAITING_REDIRECT);
@@ -76,6 +79,9 @@ class WelcomePage
     public function admin_head_probably_redirect()
     {
         if (Core::getInstance()->getAssets()->isScreenBase('plugins')) {
+            if ($this->isPromptSuppressed('welcome-redirect')) {
+                return;
+            }
             $redirectState = TransientHandler::get($this->getInitiator(), TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE, TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE_NOT_REGISTERED);
             if ($redirectState === TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE_AWAITING_REDIRECT) {
                 TransientHandler::set($this->getInitiator(), TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE, TransientHandler::TRANSIENT_REDIRECT_AFTER_ACTIVATE_REDIRECTED);
@@ -140,9 +146,13 @@ class WelcomePage
      */
     public function our_plugins_output()
     {
-        // Fake query, because it is hardcoded from $_REQUEST
         $outputTable = '';
         $outputHeader = '';
+        // Before the faked request and the install list, so no `plugins_api` call starts
+        if ($this->isPromptSuppressed('our-plugins')) {
+            return ['table' => $outputTable, 'header' => $outputHeader];
+        }
+        // Fake query, because it is hardcoded from $_REQUEST
         $_REQUEST['type'] = 'author';
         $_REQUEST['s'] = 'devowl';
         $_REQUEST['tab'] = 'search';
@@ -248,6 +258,17 @@ class WelcomePage
 </div>', $this->getInitiator()->getWelcomePageImageHeight(), $feature['image'], $feature['title'], $feature['description'], $availableIn, $highlightBadge);
         }
         return \join('', $features);
+    }
+    /**
+     * Ask the `DevOwl/RealUtils/Prompts/Suppress` filter (documented in `RatingHandler`) whether a prompt is
+     * switched off. Read on every call, because the current site can change within a request.
+     *
+     * @param string $prompt `welcome-redirect` or `our-plugins`
+     * @return boolean
+     */
+    private function isPromptSuppressed($prompt)
+    {
+        return (bool) \apply_filters('DevOwl/RealUtils/Prompts/Suppress', \false, $prompt, $this->initiator);
     }
     /**
      * Get the welcome page link.

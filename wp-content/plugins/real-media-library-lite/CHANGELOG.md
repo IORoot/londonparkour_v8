@@ -3,6 +3,479 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 4.23.16 (2026-12-03)
+
+### Bug Fixes
+
+* preserve backslashes when creating RML attachment shortcuts (CU-1an3nxu1gvj)
+
+### Continuous Integration
+
+* deploy Real Cookie Banner, Real Media Library and Matomo Proxy to sandbox.devowl.io (CU-861mdx4x5)
+
+### Maintenance
+
+* link the Real Cookie Banner and Real Media Library sandboxes to sandbox.devowl.io (CU-861mdx4x5)
+* **wordpress-plugins :** bump tested up to 7.2 after RC3 smoke (CU-1an3nxu17ap)
+
+
+<details><summary>Dependency updates @devowl-wp/react-utils 1.0.32</summary>
+
+
+**_Purpose of dependency:_** _Provide various React utils, side effect free and tree shakeable._
+##### Bug Fixes
+
+* settle consent dialog layout before first paint to avoid CLS (CU-1an3nxu1fxx)
+* shorten useSuspendedComponentsMounted JSDoc (CU-1an3nxu1fxx)
+* skip afterReveal on layout-settle cancel (CU-1an3nxu1fxx)</details>
+
+<details><summary>Dependency updates @devowl-wp/real-product-manager-wp-client 1.22.12</summary>
+
+
+**_Purpose of dependency:_** _A WordPress client for Real Product Manager_
+##### Bug Fixes
+
+* switch back to the current site after deferred license actions on multisite (CU-869fq01kb)</details>
+
+<details><summary>Dependency updates @devowl-wp/real-utils 1.15.0</summary>
+
+
+**_Purpose of dependency:_** _Create about page, rating and newsletter input for WP Real plugins._
+##### Features
+
+* prepare Real Cookie Banner, Matomo Proxy and real-utils for the sandbox network (CU-861mdx4x5)</details>
+
+<details><summary>Dependency updates @devowl-wp/utils 1.20.45</summary>
+
+
+**_Purpose of dependency:_** _Utility functionality for all your WordPress plugins._
+##### Bug Fixes
+
+* keep MO filename and HTML gettext splits for TranslatePress (CU-869fq01k4)
+* **utils :** allow MO filename reflection on PHP 7.4 (CU-869fq01k4)</details>
+
+
+## 4.23.15 (2026-12-02) (not released)
+
+**Note:** This version of the package has not (yet) been released publicly. This happens if changes have been made in dependencies that do not affect this package (e.g. changes for the development of the package). The changes will be rolled out with the next official update.
+
+### Continuous Integration
+
+* align WordPress i18n build with WP-CLI 3.0 make-json (CU-1an3nxu1rkw)
+
+
+<details><summary>Dependency updates @devowl-wp/freemium 1.3.161</summary>
+
+
+**_Purpose of dependency:_** _Make your plugin to a freemium plugin with predefined Envato support_
+##### Continuous Integration
+
+* align WordPress i18n build with WP-CLI 3.0 make-json (CU-1an3nxu1rkw)</details>
+
+<details><summary>Dependency updates @devowl-wp/real-product-manager-wp-client 1.22.11</summary>
+
+
+**_Purpose of dependency:_** _A WordPress client for Real Product Manager_
+##### Continuous Integration
+
+* align WordPress i18n build with WP-CLI 3.0 make-json (CU-1an3nxu1rkw)</details>
+
+<details><summary>Dependency updates @devowl-wp/real-utils 1.14.45</summary>
+
+
+**_Purpose of dependency:_** _Create about page, rating and newsletter input for WP Real plugins._
+##### Continuous Integration
+
+* align WordPress i18n build with WP-CLI 3.0 make-json (CU-1an3nxu1rkw)</details>
+
+<details><summary>Dependency updates @devowl-wp/utils 1.20.44</summary>
+
+
+**_Purpose of dependency:_** _Utility functionality for all your WordPress plugins._
+##### Bug Fixes
+
+* pin the wordpress.org readme parser so WordPress plugin builds work again (CU-1an3nxu0ha8)
+
+##### Continuous Integration
+
+* align WordPress i18n build with WP-CLI 3.0 make-json (CU-1an3nxu1rkw)</details>
+
+<details><summary>Development dependency update @devowl-wp/continuous-integration 0.12.0</summary>
+
+
+**_Purpose of dependency:_** _DevOps macros, job templates and jobs for Gitlab CI and @devowl-wp/node-gitlab-ci._
+##### Bug Fixes
+
+* serialise Dependency Proxy image pulls with retries (CU-869fmcqfh)
+* skip no-healthcheck services in service-healthy-wait (CU-869fmcqfh)
+
+##### Continuous Integration
+
+* align WordPress i18n build with WP-CLI 3.0 make-json (CU-1an3nxu1rkw)
+* issue TLS certificates for dedicated dev servers without a GitLab runner (CU-869fmcqfh)
+* keep the ESLint sandbox Prefer at 2-2 and size heavy packages in jobs.ts (CU-869e57d2x)
+* route compose Hub images through GitLab Dependency Proxy (CU-869fmcqfh)
+* size the ESLint jobs for the whole-package lint that walks subdirectories again (CU-869e57d2x)
+* speed up Semver stash and prune install.tar orphans (CU-869fmcqfh)
+* tolerate already-fixed wp-cli MakeJsonCommand regex in container image
+
+##### Features
+
+* add SANDBOX_PROVIDER_ALLOWLIST and raise exe concurrency to 400 (CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/continuous-localization 0.9.4</summary>
+
+
+**_Purpose of dependency:_** _Provide a CLI to push and pull localization files from different translation management systems._
+##### Bug Fixes
+
+* strip the package name from pulled translation files instead of real-admin (CU-869feyzhf)</details>
+
+<details><summary>Development dependency update @devowl-wp/eslint-config 0.3.5</summary>
+
+
+**_Purpose of dependency:_** _Provide eslint configuration for our complete monorepo._
+##### Maintenance
+
+* let the ESLint config ignore the cookie sync names instead of disabling n/no-sync per line (CU-8695vhq4k)</details>
+
+<details><summary>Development dependency update @devowl-wp/monorepo-utils 0.2.35</summary>
+
+
+**_Purpose of dependency:_** _Predefined monorepo utilities and tasks._
+##### Bug Fixes
+
+* resume TensorLake goldens via HTTP and keep native in isolated-build (CU-869fmcqfh)</details>
+
+
+## 4.23.14 (2026-11-19) (not released)
+
+**Note:** This version of the package has not (yet) been released publicly. This happens if changes have been made in dependencies that do not affect this package (e.g. changes for the development of the package). The changes will be rolled out with the next official update.
+
+**Note:** This package (@devowl-wp/real-media-library) has been updated because a dependency, which is also shipped with this package, has changed.
+
+
+<details><summary>Dependency updates @devowl-wp/utils 1.20.43</summary>
+
+
+**_Purpose of dependency:_** _Utility functionality for all your WordPress plugins._
+##### Bug Fixes
+
+* drop Bash export -f from plugin S3 offload (CU-869fmcqfh)
+
+##### Performance Improvements
+
+* prune stale webpack CI cache dirs and parallelize S3 offloads (CU-869fmcqfh)
+* upload only missing md5-addressed S3 offload keys (CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/continuous-integration 0.11.0</summary>
+
+
+**_Purpose of dependency:_** _DevOps macros, job templates and jobs for Gitlab CI and @devowl-wp/node-gitlab-ci._
+##### Features
+
+* add Shared Dex Traefik gates for infra and product edges (CU-1an3nxtyzp2)
+* bake Infisical HOSTS_PROFILE_* into sandbox goldens via etchosts (CU-869fph1zm)</details>
+
+<details><summary>Development dependency update @devowl-wp/continuous-localization 0.9.3</summary>
+
+
+**_Purpose of dependency:_** _Provide a CLI to push and pull localization files from different translation management systems._
+##### Bug Fixes
+
+* stop dumping Weblate Axios errors with Authorization (CU-869fk6w4u)</details>
+
+<details><summary>Development dependency update @devowl-wp/node-gitlab-ci 0.8.25</summary>
+
+
+**_Purpose of dependency:_** _Create dynamic GitLab CI pipelines in JavaScript or TypeScript for each project. Reuse and inherit instructions and avoid duplicate code!_
+##### Bug Fixes
+
+* allow dots in CI job token gitconfig sed replace (CU-319766g)</details>
+
+
+
+
+
+## 4.23.13 (2026-11-15) (not released)
+
+**Note:** This version of the package has not (yet) been released publicly. This happens if changes have been made in dependencies that do not affect this package (e.g. changes for the development of the package). The changes will be rolled out with the next official update.
+
+### Continuous Integration
+
+* introduce sandboxes with pnpm 12 upgrade and test hardening (CU-869f9trax, CU-869fmcqfh)
+
+
+<details><summary>Dependency updates @devowl-wp/utils 1.20.42</summary>
+
+
+**_Purpose of dependency:_** _Utility functionality for all your WordPress plugins._
+##### Continuous Integration
+
+* introduce sandboxes with pnpm 12 upgrade and test hardening (CU-869f9trax, CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/continuous-integration 0.10.0</summary>
+
+
+**_Purpose of dependency:_** _DevOps macros, job templates and jobs for Gitlab CI and @devowl-wp/node-gitlab-ci._
+##### Bug Fixes
+
+* clear type-check Prefer for real-cookie-banner-backend only (CU-869fmcqfh)
+* clone suffix tags and retry Guest mkdir after fork (CU-869fmcqfh)
+* fix containerize bake path and validate loop syntax (CU-869fmcqfh)
+* give changelog SIZE 2-4 and bump rspress to 1.47.2 (CU-869fmcqfh)
+* harden sandbox runner against Greptile MR findings (CU-869fmcqfh)
+* keep schedule CI valid for clone-golden needs (CU-869fmcqfh)
+* pin SWC tsconfig for review-apps ACME domain slug (CU-869fmcqfh)
+* prefer 2-3 for changelog sandbox to avoid Rspress OOM (CU-869fmcqfh)
+* prefer 2-3 for typescript type-check sandboxes to avoid OOM (CU-869fmcqfh)
+* skip install layer pull via regctl and drop install needs on sandbox jobs (CU-869fmcqfh)
+* stop install job extending Templates.Install on containerize:28 (CU-869fmcqfh)
+
+##### Continuous Integration
+
+* introduce sandboxes with pnpm 12 upgrade and test hardening (CU-869f9trax, CU-869fmcqfh)
+
+##### Features
+
+* embed visible GitLab project id in sandbox golden names (CU-869fmcqfh)
+* reap orphan sandbox goldens from the daemon every 15m (CU-869fmcqfh)
+
+##### Maintenance
+
+* remove unused Cloudflare Workers packages (CU-869fmcqfh)
+
+##### Performance Improvements
+
+* speed containerize with buildx bake and registry mode&#x3D;max cache (CU-869fmcqfh)
+* speed up install-vm image list via compose images (CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/continuous-localization 0.9.2</summary>
+
+
+**_Purpose of dependency:_** _Provide a CLI to push and pull localization files from different translation management systems._
+##### Continuous Integration
+
+* introduce sandboxes with pnpm 12 upgrade and test hardening (CU-869f9trax, CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/eslint-config 0.3.4</summary>
+
+
+**_Purpose of dependency:_** _Provide eslint configuration for our complete monorepo._
+##### Maintenance
+
+* remove unused Cloudflare Workers packages (CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/monorepo-utils 0.2.33</summary>
+
+
+**_Purpose of dependency:_** _Predefined monorepo utilities and tasks._
+##### Continuous Integration
+
+* introduce sandboxes with pnpm 12 upgrade and test hardening (CU-869f9trax, CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/node-gitlab-ci 0.8.24</summary>
+
+
+**_Purpose of dependency:_** _Create dynamic GitLab CI pipelines in JavaScript or TypeScript for each project. Reuse and inherit instructions and avoid duplicate code!_
+##### Bug Fixes
+
+* keep MR labels when tip SHA races ahead (CU-869f9trax)
+
+##### Continuous Integration
+
+* introduce sandboxes with pnpm 12 upgrade and test hardening (CU-869f9trax, CU-869fmcqfh)
+
+##### Performance Improvements
+
+* speed containerize with buildx bake and registry mode&#x3D;max cache (CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/ts-config 0.1.21</summary>
+
+
+**_Purpose of dependency:_** _Predefined compiler options for our backends._
+##### Continuous Integration
+
+* introduce sandboxes with pnpm 12 upgrade and test hardening (CU-869f9trax, CU-869fmcqfh)</details>
+
+<details><summary>Development dependency update @devowl-wp/webpack-config 0.2.64</summary>
+
+
+**_Purpose of dependency:_** _Webpack config builder for multiple ecosystems like standalone React frontends, Antd, Preact and WordPress._
+##### Continuous Integration
+
+* introduce sandboxes with pnpm 12 upgrade and test hardening (CU-869f9trax, CU-869fmcqfh)</details>
+
+
+## 4.23.12 (2026-11-11)
+
+
+### Bug Fixes
+
+* keep rml_folder on Media Library list/grid mode switch (CU-869fjwv00)
+* show RML shortcut badge in list view and clear grid title (CU-869fnp1a7)
+* stop RML media modal folder tree covering attachments on mobile (CU-869fnmt88)
+
+
+
+
+
+
+
+## 4.23.11 (2026-11-05) (not released)
+
+**Note:** This version of the package has not (yet) been released publicly. This happens if changes have been made in dependencies that do not affect this package (e.g. changes for the development of the package). The changes will be rolled out with the next official update.
+
+**Note:** This package (@devowl-wp/real-media-library) has been updated because a dependency, which is also shipped with this package, has changed.
+
+
+<details><summary>Development dependency update @devowl-wp/api 1.16.0</summary>
+
+
+**_Purpose of dependency:_** _Shared typings for all Node.js backends and frontends._
+##### Features
+
+* add a shared Zod schema for TypeORM bigint ids (CU-869e4dnk1)</details>
+
+
+
+
+
+## 4.23.10 (2026-11-03) (not released)
+
+**Note:** This version of the package has not (yet) been released publicly. This happens if changes have been made in dependencies that do not affect this package (e.g. changes for the development of the package). The changes will be rolled out with the next official update.
+
+**Note:** This package (@devowl-wp/real-media-library) has been updated because a dependency, which is also shipped with this package, has changed.
+
+
+<details><summary>Development dependency update @devowl-wp/api 1.15.0</summary>
+
+
+**_Purpose of dependency:_** _Shared typings for all Node.js backends and frontends._
+##### Bug Fixes
+
+* address Greptile findings for lakehouse and CRS (CU-869e53q55)
+* do not mask Trino errors on cancel header refresh (CU-869e53q55)
+* keep SuperAdmin contract next to the webserver barrel (CU-869e54hv2)
+
+
+##### Code Refactoring
+
+* centralize SuperAdmin guard in api and backend packages
+* decouple schema factories from CreateContractContext (CU-869e55840)
+
+
+##### Documentation
+
+* point SuperAdmin README examples at barrel-local modules
+
+
+##### Features
+
+* compliance and lakehouse API contracts (CU-869e55840)</details>
+
+<details><summary>Development dependency update @devowl-wp/continuous-integration 0.9.4</summary>
+
+
+**_Purpose of dependency:_** _DevOps macros, job templates and jobs for Gitlab CI and @devowl-wp/node-gitlab-ci._
+##### Bug Fixes
+
+* skip the language-pack and source-map offload when nothing was built (CU-869etm54z)
+
+
+##### Continuous Integration
+
+* auto-stop inactive feature-branch review apps after 3 days (CU-869f92776)
+* lakehouse compose, e2e, and monorepo script wiring (CU-869e55840)
+* parallelize docker review prepare and environment start (CU-869f7c5ad)
+* pull only COMPOSE_SERVICES and drop E2E artifact wait (CU-869f7c5ad)
+* purge stale review-app stacks again on start (CU-869e53q55)
+* wire Dex AuthN lakehouse stack in compose (CU-869e53q55)
+
+
+##### Maintenance
+
+* wire Dex oauth for Trino stack and file ACL (CU-869e53q55)
+
+
+##### Performance Improvements
+
+* shrink gitlab-ci image and skip Buildx unpack on containerize (CU-869fjjqwy)</details>
+
+<details><summary>Development dependency update @devowl-wp/eslint-config 0.3.3</summary>
+
+
+**_Purpose of dependency:_** _Provide eslint configuration for our complete monorepo._
+##### Continuous Integration
+
+* lakehouse compose, e2e, and monorepo script wiring (CU-869e55840)
+
+
+##### Maintenance
+
+* ignore all .ai folders in ESLint and Prettier (CU-869fj8hj9)</details>
+
+
+
+
+
+## 4.23.9 (2026-10-14) (not released)
+
+**Note:** This version of the package has not (yet) been released publicly. This happens if changes have been made in dependencies that do not affect this package (e.g. changes for the development of the package). The changes will be rolled out with the next official update.
+
+
+### Bug Fixes
+
+* use Weblate nb language code instead of nb_NO after 2026.10 (CU-31976hv)
+
+
+<details><summary>Dependency updates @devowl-wp/real-product-manager-wp-client 1.22.6</summary>
+
+
+**_Purpose of dependency:_** _A WordPress client for Real Product Manager_
+##### Bug Fixes
+
+* use Weblate nb language code instead of nb_NO after 2026.10 (CU-31976hv)</details>
+
+<details><summary>Dependency updates @devowl-wp/real-utils 1.14.40</summary>
+
+
+**_Purpose of dependency:_** _Create about page, rating and newsletter input for WP Real plugins._
+##### Bug Fixes
+
+* use Weblate nb language code instead of nb_NO after 2026.10 (CU-31976hv)</details>
+
+<details><summary>Dependency updates @devowl-wp/utils 1.20.39</summary>
+
+
+**_Purpose of dependency:_** _Utility functionality for all your WordPress plugins._
+##### Bug Fixes
+
+* use Weblate nb language code instead of nb_NO after 2026.10 (CU-31976hv)</details>
+
+
+
+
+
+## 4.23.8 (2026-10-08) (not released)
+
+**Note:** This version of the package has not (yet) been released publicly. This happens if changes have been made in dependencies that do not affect this package (e.g. changes for the development of the package). The changes will be rolled out with the next official update.
+
+**Note:** This package (@devowl-wp/real-media-library) has been updated because a dependency, which is also shipped with this package, has changed.
+
+
+<details><summary>Development dependency update @devowl-wp/api 1.14.0</summary>
+
+
+**_Purpose of dependency:_** _Shared typings for all Node.js backends and frontends._
+##### Features
+
+* extend Zod with OpenAPI and document MQueue group-retry overtake (CU-869c8tj4a)</details>
+
+
+
+
+
 ## 4.23.7 (2026-09-29)
 
 

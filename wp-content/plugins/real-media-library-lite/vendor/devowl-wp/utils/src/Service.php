@@ -146,16 +146,22 @@ class Service
     /**
      * Get the (backend) API URL for the current running environment for another container.
      *
+     * Local/review stacks use siteurl `https://wordpress.<base>/…`; sibling services are
+     * `https://<service>.<base>/`. WarmSandboxVm / CI e2e often use bare `127.0.0.1` or
+     * `wordpress` — those must keep the production `devowl.io` base (never `https://commerce./`).
+     *
      * @param string $serviceName E.g. commerce
-     * @codeCoverageIgnore Ignored due to the fact that it depends on too much server variables
      */
     public static function getExternalContainerUrl($serviceName)
     {
         $host = 'devowl.io';
-        // In our development / review environment we always have prefixed our WordPress container as `wordpress.` subdomain
         if (\defined('DEVOWL_WP_DEV') && \constant('DEVOWL_WP_DEV')) {
-            $host = \parse_url(\site_url(), \PHP_URL_HOST);
-            $host = \substr($host, \strlen('WordPress.'));
+            $siteHost = \parse_url(\site_url(), \PHP_URL_HOST);
+            // DNS label prefix WordPress. (local/review); only strip that, not bare hosts / 127.0.0.1.
+            $reviewPrefix = \strtolower('WordPress') . '.';
+            if (\is_string($siteHost) && \stripos($siteHost, $reviewPrefix) === 0) {
+                $host = \substr($siteHost, \strlen($reviewPrefix));
+            }
         }
         // Internal hook
         return \apply_filters('DevOwl/Utils/Service/ExternalContainerUrl', \trailingslashit(\sprintf('https://%s.%s', $serviceName, $host)), $serviceName, $host);

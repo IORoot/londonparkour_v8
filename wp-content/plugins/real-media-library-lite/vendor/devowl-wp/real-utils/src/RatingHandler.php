@@ -54,6 +54,10 @@ class RatingHandler
         if (!\current_user_can('activate_plugins')) {
             return [];
         }
+        // Before the cache and every transient access, so a suppressed site never touches the stored rating times
+        if ($this->isRatingSuppressed()) {
+            return [];
+        }
         // Cache it
         // @codeCoverageIgnoreStart
         if (!\defined('PHPUNIT_FILE')) {
@@ -102,6 +106,30 @@ class RatingHandler
             }
         }
         return $result;
+    }
+    /**
+     * Ask the filter whether the rating prompt is switched off. Read on every call, because the current site can
+     * change within a request.
+     *
+     * @return boolean
+     */
+    private function isRatingSuppressed()
+    {
+        /**
+         * Switch off a prompt of the `real-utils` package, for example in a context that must not show prompts or
+         * touch the network-wide transients. A callback can only switch a prompt off, the default shows it.
+         *
+         * Prompts: `rating` (the rating links and their first-rating time), `welcome-redirect` (the redirect to the
+         * welcome page after activation) and `our-plugins` (the list of further plugins on the welcome page).
+         *
+         * @hook DevOwl/RealUtils/Prompts/Suppress
+         * @param {boolean} $suppress Default `false`
+         * @param {string} $prompt One of `rating`, `welcome-redirect`, `our-plugins`
+         * @param {AbstractInitiator|null} $initiator The initiator the prompt belongs to, `null` for `rating` as it covers all initiators
+         * @return {boolean}
+         * @since 1.15.0
+         */
+        return (bool) \apply_filters('DevOwl/RealUtils/Prompts/Suppress', \false, 'rating', null);
     }
     /**
      * New instance.

@@ -80,11 +80,12 @@ class Shortcut
             // Create new post
             $this->lockCreate = \true;
             try {
-                $scId = \wp_insert_attachment($new_post, $attachedFile);
+                // Reads are unslashed; WP write APIs unslash again — slash so backslashes survive.
+                $scId = \wp_insert_attachment(\wp_slash($new_post), $attachedFile);
                 // Copy alt text if present
                 $altText = \get_post_meta($postId, '_wp_attachment_image_alt', \true);
                 if (!empty($altText)) {
-                    \update_post_meta($scId, '_wp_attachment_image_alt', $altText);
+                    \update_post_meta($scId, '_wp_attachment_image_alt', \wp_slash($altText));
                 }
                 $this->debug('Shortcut for ' . $postId . ' created in posts table with id ' . $scId, __METHOD__);
                 $this->lockCreate = \false;

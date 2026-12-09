@@ -265,26 +265,29 @@ class LicenseActivation
     {
         $license = $this->getLicense();
         $license->switch();
-        $transientName = \sprintf('%s-licenseDeferred%s_%s', RPM_WP_CLIENT_OPT_PREFIX, \ucfirst($actionName), $license->getSlug());
-        $now = \time();
-        $usePassedExpiration = \is_numeric($actionOrExpire);
-        $expire = $usePassedExpiration ? \intval($actionOrExpire) : $this->applyTimeOfLicenseActivationToTimestamp($now + $periodInDays * DAY_IN_SECONDS) - $now;
-        $expireOption = new ExpireOption($transientName, \false, $expire);
-        if ($usePassedExpiration) {
-            return $expireOption->set('1');
-        }
-        $transientValue = $expireOption->get();
-        $result = \false;
-        if (!$transientValue && $expireOption->set('1')) {
-            $result = \true;
-            if (\did_action($minimumWpHook)) {
-                \call_user_func($actionOrExpire);
-            } else {
-                \add_action($minimumWpHook, $actionOrExpire);
+        try {
+            $transientName = \sprintf('%s-licenseDeferred%s_%s', RPM_WP_CLIENT_OPT_PREFIX, \ucfirst($actionName), $license->getSlug());
+            $now = \time();
+            $usePassedExpiration = \is_numeric($actionOrExpire);
+            $expire = $usePassedExpiration ? \intval($actionOrExpire) : $this->applyTimeOfLicenseActivationToTimestamp($now + $periodInDays * DAY_IN_SECONDS) - $now;
+            $expireOption = new ExpireOption($transientName, \false, $expire);
+            if ($usePassedExpiration) {
+                return $expireOption->set('1');
             }
+            $transientValue = $expireOption->get();
+            $result = \false;
+            if (!$transientValue && $expireOption->set('1')) {
+                $result = \true;
+                if (\did_action($minimumWpHook)) {
+                    \call_user_func($actionOrExpire);
+                } else {
+                    \add_action($minimumWpHook, $actionOrExpire);
+                }
+            }
+            return $result;
+        } finally {
+            $license->restore();
         }
-        $license->restore();
-        return $result;
     }
     /**
      * Check if the form for this license was shown the user once. This allows you e.g.
@@ -425,19 +428,22 @@ class LicenseActivation
     {
         $license = $this->getLicense();
         $license->switch();
-        $optionName = License::OPTION_NAME_TELEMETRY_PREFIX . $license->getSlug();
-        $result = \get_option($optionName);
-        if (\is_bool($set)) {
-            if ($license->isNoUsage() || empty($this->getCode())) {
-                return \false;
+        try {
+            $optionName = License::OPTION_NAME_TELEMETRY_PREFIX . $license->getSlug();
+            $result = \get_option($optionName);
+            if (\is_bool($set)) {
+                if ($license->isNoUsage() || empty($this->getCode())) {
+                    return \false;
+                }
+                if ($set === $result) {
+                    return \true;
+                }
+                return \update_option($optionName, $set);
             }
-            if ($set === $result) {
-                return \true;
-            }
-            return \update_option($optionName, $set);
+            return \boolval($result);
+        } finally {
+            $license->restore();
         }
-        $license->restore();
-        return \boolval($result);
     }
     /**
      * Get license instance.
