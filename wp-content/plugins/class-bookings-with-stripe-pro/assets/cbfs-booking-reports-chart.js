@@ -37,13 +37,25 @@
 				borderColor: ds.borderColor,
 				backgroundColor: 'transparent',
 				fill: false,
-				tension: 0.2,
-				pointRadius: 0,
+				tension: 0,
+				spanGaps: true,
+				pointRadius: 3,
 				pointHitRadius: 8,
 				pointHoverRadius: 4,
 				borderWidth: 2,
 			};
 		} );
+
+		var yMax = 0;
+		datasets.forEach( function ( ds ) {
+			( ds.data || [] ).forEach( function ( pt ) {
+				if ( pt.y > yMax ) {
+					yMax = pt.y;
+				}
+			} );
+		} );
+
+		var yTop = Math.max( 2, Math.ceil( yMax * 1.1 ) );
 
 		var chart = new Chart( ctx, {
 			type: 'line',
@@ -52,7 +64,8 @@
 				responsive: true,
 				maintainAspectRatio: false,
 				interaction: {
-					mode: 'index',
+					mode: 'nearest',
+					axis: 'x',
 					intersect: false,
 				},
 				plugins: {
@@ -66,7 +79,8 @@
 						},
 					},
 					tooltip: {
-						mode: 'index',
+						mode: 'nearest',
+						axis: 'x',
 						intersect: false,
 						callbacks: {
 							label: function ( context ) {
@@ -83,18 +97,21 @@
 						},
 					},
 					zoom: {
+						// X-axis only; the Y-axis is fixed (see scales.y).
 						pan: {
 							enabled: true,
-							mode: 'xy',
+							mode: 'x',
 						},
 						zoom: {
-							wheel: { enabled: true },
+							// Ctrl + wheel (also trackpad pinch) so plain scrolling never zooms the chart.
+							wheel: { enabled: true, speed: 0.03, modifierKey: 'ctrl' },
 							pinch: { enabled: true },
-							mode: 'xy',
+							mode: 'x',
 						},
 						limits: {
-							x: { min: cfg.xMin, max: cfg.xMax },
-							y: { min: 0 },
+							x: { min: cfg.xMin, max: cfg.xMax, minRange: 14 * 24 * 60 * 60 * 1000 },
+							// Pin Y to its full range so it can never be dragged or zoomed.
+							y: { min: 0, max: yTop, minRange: yTop },
 						},
 					},
 				},
@@ -116,7 +133,8 @@
 						},
 					},
 					y: {
-						beginAtZero: true,
+						min: 0,
+						max: yTop,
 						title: {
 							display: true,
 							text: cfg.i18n.studentsBooked,

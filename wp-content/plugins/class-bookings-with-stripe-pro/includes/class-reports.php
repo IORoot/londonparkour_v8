@@ -279,7 +279,7 @@ abstract class Reports {
 						<?php
 						printf(
 							/* translators: %s: calendar year (e.g. 2026) */
-							esc_html__( 'One line per Class with paid bookings. X-axis is every day from 1 Jan to 31 Dec %s (students booked that day). Scroll the mouse wheel to zoom; click-drag to pan. Double-click the chart to reset zoom.', 'class-bookings-with-stripe-pro' ),
+							esc_html__( 'One line per Class with paid bookings. Each point is a day with bookings (students booked that day), from 1 Jan to 31 Dec %s. Hold Ctrl and scroll (or pinch) to zoom the dates; click-drag to pan. Double-click the chart to reset zoom.', 'class-bookings-with-stripe-pro' ),
 							esc_html( (string) $year )
 						);
 						?>
@@ -1413,11 +1413,15 @@ abstract class Reports {
 				);
 			}
 			$points = [];
+			// Only days with bookings: the line joins real points instead of dropping to 0 between class days.
 			foreach ( $dates as $d ) {
-				$points[] = [
-					'x' => $d,
-					'y' => (int) ( $counts[ $class_id ][ $d ] ?? 0 ),
-				];
+				$seats_on_day = (int) ( $counts[ $class_id ][ $d ] ?? 0 );
+				if ( $seats_on_day > 0 ) {
+					$points[] = [
+						'x' => $d,
+						'y' => $seats_on_day,
+					];
+				}
 			}
 			$datasets[] = [
 				'label'       => $title,
