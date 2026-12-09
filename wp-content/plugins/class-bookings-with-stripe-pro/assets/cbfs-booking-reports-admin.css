@@ -1139,3 +1139,8 @@ body.clasbpro-reports .clasbpro-profit-pill--coupon {
 	background: #fef3c7;
 	color: #92400e;
 }
+
+/* Pack liability: highlight packs expiring within 30 days */
+body.clasbpro-reports .clasbpro-reports-table tr.clasbpro-pack-soon td {
+	background: #fffbeb;
+}

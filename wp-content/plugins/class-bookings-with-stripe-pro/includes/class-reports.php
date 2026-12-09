@@ -16,6 +16,8 @@ abstract class Reports {
 	private const VIEW_BOOKINGS = 'bookings';
 	private const VIEW_COUPONS  = 'coupons';
 	private const VIEW_PROFIT   = 'profit';
+	private const VIEW_RETENTION = 'retention';
+	private const VIEW_CHECKOUTS = 'checkouts';
 
 	private const PROFIT_RATES_OPTION = 'clasbpro_profit_rates';
 	private const PROFIT_RATES_ACTION = 'clasbpro_save_profit_rates';
@@ -221,6 +223,35 @@ abstract class Reports {
 			);
 		}
 
+		if ( self::VIEW_RETENTION === $view ) {
+			wp_enqueue_script(
+				'clasbpro-reports-retention',
+				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-retention.js',
+				[],
+				CLASBOWPRO_VERSION,
+				true
+			);
+			wp_localize_script( 'clasbpro-reports-retention', 'clasbproRetention', self::retention_csv_payload() );
+		}
+
+		if ( self::VIEW_CHECKOUTS === $view ) {
+			wp_enqueue_script(
+				'clasbpro-chart-adapter-date-fns',
+				CLASBOWPRO_URL . 'assets/vendor/chartjs-adapter-date-fns.bundle.min.js',
+				[ 'clasbpro-chart' ],
+				'3.0.0',
+				true
+			);
+			wp_enqueue_script(
+				'clasbpro-reports-checkouts-chart',
+				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-checkouts-chart.js',
+				[ 'clasbpro-chart', 'clasbpro-chart-adapter-date-fns' ],
+				CLASBOWPRO_VERSION,
+				true
+			);
+			wp_localize_script( 'clasbpro-reports-checkouts-chart', 'clasbproCheckoutsChart', self::checkouts_report( self::reports_year() )['chart'] );
+		}
+
 		if ( self::VIEW_BOOKINGS === $view ) {
 			wp_enqueue_script(
 				'clasbpro-reports-customers',
@@ -260,6 +291,10 @@ abstract class Reports {
 						self::render_coupons_view();
 					} elseif ( self::VIEW_PROFIT === $view ) {
 						self::render_profit_view();
+					} elseif ( self::VIEW_RETENTION === $view ) {
+						self::render_retention_view();
+					} elseif ( self::VIEW_CHECKOUTS === $view ) {
+						self::render_checkouts_view();
 					} else {
 						self::render_summary_view();
 					}
@@ -310,12 +345,16 @@ abstract class Reports {
 			self::VIEW_BOOKINGS => __( 'Customer reports', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_COUPONS  => __( 'Coupon reports', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_PROFIT   => __( 'Profit reports', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_RETENTION => __( 'Retention reports', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_CHECKOUTS => __( 'Checkout reports', 'class-bookings-with-stripe-pro' ),
 		];
 		$leads = [
 			self::VIEW_CLASSES  => __( 'Per-class metrics and charts for the last 12 months.', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_BOOKINGS => __( 'Lifetime value, repeat bookings, and customer tenure.', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_COUPONS  => __( 'Remaining coupon uses for customers with an active coupon.', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_PROFIT   => __( 'What each class earns per date, after coach wages, and what each coach earns.', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_RETENTION => __( 'Who has stopped coming, and how many new customers book again.', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_CHECKOUTS => __( 'Checkouts started versus completed, and the revenue left on the table.', 'class-bookings-with-stripe-pro' ),
 		];
 		?>
 		<header class="clasbpro-reports-compact-header">
@@ -332,6 +371,8 @@ abstract class Reports {
 			self::VIEW_BOOKINGS => __( 'Customers', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_COUPONS  => __( 'Coupons', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_PROFIT   => __( 'Profit', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_RETENTION => __( 'Retention', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_CHECKOUTS => __( 'Checkouts', 'class-bookings-with-stripe-pro' ),
 		];
 		?>
 		<nav class="clasbpro-reports-sidebar" aria-label="<?php esc_attr_e( 'Report sections', 'class-bookings-with-stripe-pro' ); ?>">
@@ -639,8 +680,9 @@ abstract class Reports {
 	}
 
 	private static function render_bookings_view(): void {
-		$customers = self::customer_report_rows();
-		$kpis      = self::customer_kpis( $customers );
+		$filter_class = self::selected_customer_class_id();
+		$customers    = self::customer_report_rows( $filter_class );
+		$kpis         = self::customer_kpis( $customers );
 		?>
 		<section class="clasbpro-reports-kpis" aria-label="<?php esc_attr_e( 'Customer summary', 'class-bookings-with-stripe-pro' ); ?>">
 			<div class="clasbpro-reports-kpi">
@@ -669,9 +711,21 @@ abstract class Reports {
 			<div class="clasbpro-reports-panel__head clasbpro-reports-panel__head--split">
 				<div class="clasbpro-reports-panel__head-main">
 					<h2 id="clasbpro-reports-customers-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'Customers', 'class-bookings-with-stripe-pro' ); ?></h2>
-					<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'Paid bookings grouped by email. Click a column header to sort; search by name or email. Use “View bookings” to open that customer’s bookings.', 'class-bookings-with-stripe-pro' ); ?></p>
+					<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'Paid bookings grouped by email. Filter by class; then classes booked, total spent and last booking count that class only. Click a column header to sort; search by name or email. Use “View bookings” to open that customer’s bookings.', 'class-bookings-with-stripe-pro' ); ?></p>
 				</div>
 				<div class="clasbpro-reports-customers-toolbar">
+					<form class="clasbpro-reports-year-form" method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+						<input type="hidden" name="post_type" value="<?php echo esc_attr( CPT::CLASS_PT ); ?>" />
+						<input type="hidden" name="page" value="clasbpro-reports" />
+						<input type="hidden" name="view" value="bookings" />
+						<label class="clasbpro-reports-year-form__label" for="clasbpro-reports-customers-class"><?php esc_html_e( 'Class', 'class-bookings-with-stripe-pro' ); ?></label>
+						<select class="clasbpro-reports-year-form__select" id="clasbpro-reports-customers-class" name="class_id" onchange="this.form.submit()">
+							<option value="0"><?php esc_html_e( 'All classes', 'class-bookings-with-stripe-pro' ); ?></option>
+							<?php foreach ( self::published_class_ids() as $cid ) : ?>
+								<option value="<?php echo esc_attr( (string) $cid ); ?>"<?php selected( $filter_class, $cid ); ?>><?php echo esc_html( get_the_title( $cid ) ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</form>
 					<label class="screen-reader-text" for="clasbpro-reports-customers-search"><?php esc_html_e( 'Search customers', 'class-bookings-with-stripe-pro' ); ?></label>
 					<input type="search" class="clasbpro-reports-customers-search" id="clasbpro-reports-customers-search" placeholder="<?php esc_attr_e( 'Search name or email…', 'class-bookings-with-stripe-pro' ); ?>" />
 					<button type="button" class="button button-secondary clasbpro-reports-btn" id="clasbpro-reports-customers-csv"><?php esc_html_e( 'Download CSV', 'class-bookings-with-stripe-pro' ); ?></button>
@@ -719,7 +773,7 @@ abstract class Reports {
 	private static function reports_view(): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter UI.
 		$requested = isset( $_GET['view'] ) ? sanitize_key( (string) wp_unslash( $_GET['view'] ) ) : self::VIEW_SUMMARY;
-		$allowed   = [ self::VIEW_SUMMARY, self::VIEW_CLASSES, self::VIEW_BOOKINGS, self::VIEW_COUPONS, self::VIEW_PROFIT ];
+		$allowed   = [ self::VIEW_SUMMARY, self::VIEW_CLASSES, self::VIEW_BOOKINGS, self::VIEW_COUPONS, self::VIEW_PROFIT, self::VIEW_RETENTION, self::VIEW_CHECKOUTS ];
 		return in_array( $requested, $allowed, true ) ? $requested : self::VIEW_SUMMARY;
 	}
 
@@ -758,6 +812,15 @@ abstract class Reports {
 			return $ymd;
 		}
 		return gmdate( 'Y-m-d', strtotime( 'monday this week', $ts ) ?: $ts );
+	}
+
+	/**
+	 * Class filter for the Customers tab: a published class ID, or 0 for all classes.
+	 */
+	private static function selected_customer_class_id(): int {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter UI.
+		$requested = isset( $_GET['class_id'] ) ? absint( (string) wp_unslash( $_GET['class_id'] ) ) : 0;
+		return $requested > 0 && in_array( $requested, self::published_class_ids(), true ) ? $requested : 0;
 	}
 
 	private static function selected_class_id(): int {
@@ -1038,7 +1101,7 @@ abstract class Reports {
 	/**
 	 * @return array<int, array<string, mixed>>
 	 */
-	private static function customer_report_rows(): array {
+	private static function customer_report_rows( int $class_id = 0 ): array {
 		$by_email = [];
 
 		foreach ( self::paid_bookings_rows() as $row ) {
@@ -1057,16 +1120,12 @@ abstract class Reports {
 					'name_ts'       => 0,
 				];
 			}
-			$by_email[ $email ]['sessions']++;
-			$by_email[ $email ]['total_spent'] += (int) $row['amount'];
 
 			$created = (string) $row['created_gmt'];
+			// Customer since / name are about the person, so they always use every class.
 			if ( '' !== $created ) {
 				if ( '' === $by_email[ $email ]['first_booking'] || $created < $by_email[ $email ]['first_booking'] ) {
 					$by_email[ $email ]['first_booking'] = $created;
-				}
-				if ( '' === $by_email[ $email ]['last_booking'] || $created > $by_email[ $email ]['last_booking'] ) {
-					$by_email[ $email ]['last_booking'] = $created;
 				}
 				$ts = strtotime( $created . ' UTC' );
 				if ( false !== $ts && $ts >= $by_email[ $email ]['name_ts'] ) {
@@ -1074,6 +1133,23 @@ abstract class Reports {
 					$by_email[ $email ]['name']    = (string) $row['name'];
 				}
 			}
+
+			// Bookings count, spend and last booking follow the class filter (0 = all classes).
+			if ( $class_id > 0 && (int) $row['class_id'] !== $class_id ) {
+				continue;
+			}
+			$by_email[ $email ]['sessions']++;
+			$by_email[ $email ]['total_spent'] += (int) $row['amount'];
+			if ( '' !== $created && ( '' === $by_email[ $email ]['last_booking'] || $created > $by_email[ $email ]['last_booking'] ) ) {
+				$by_email[ $email ]['last_booking'] = $created;
+			}
+		}
+
+		if ( $class_id > 0 ) {
+			$by_email = array_filter(
+				$by_email,
+				static fn( array $customer ): bool => (int) $customer['sessions'] > 0
+			);
 		}
 
 		$out = [];
@@ -1134,7 +1210,7 @@ abstract class Reports {
 	 */
 	private static function customer_report_payload(): array {
 		return [
-			'rows' => self::customer_report_rows(),
+			'rows' => self::customer_report_rows( self::selected_customer_class_id() ),
 			'bookingsListUrl' => CPT::bookings_list_url(),
 			'i18n' => [
 				'noResults'    => __( 'No customers match your search.', 'class-bookings-with-stripe-pro' ),
@@ -1149,7 +1225,7 @@ abstract class Reports {
 				__( 'Tenure', 'class-bookings-with-stripe-pro' ),
 				__( 'Last booking', 'class-bookings-with-stripe-pro' ),
 			],
-			'csvFilename' => 'clasbpro-customers-' . wp_date( 'Y-m-d' ) . '.csv',
+			'csvFilename' => 'clasbpro-customers-' . ( self::selected_customer_class_id() > 0 ? sanitize_title( get_the_title( self::selected_customer_class_id() ) ) . '-' : '' ) . wp_date( 'Y-m-d' ) . '.csv',
 		];
 	}
 
@@ -1788,6 +1864,7 @@ abstract class Reports {
 			<?php endif; ?>
 		</section>
 		<?php
+		self::render_pack_liability_panel();
 	}
 
 	/**
@@ -2321,6 +2398,800 @@ abstract class Reports {
 						<span><?php echo esc_html( $money( $tot['wage'] ) ); ?></span>
 						<span class="clasbpro-profit-row__profit"><?php echo esc_html( $money( $tot['profit'] ) ); ?></span>
 					</div>
+				</div>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Every paid pack purchase with its remaining uses and value, in minor units.
+	 * Unit value = pack price / pack uses (the same figure the class and profit reports credit per use).
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private static function pack_purchases(): array {
+		static $cache = null;
+		if ( null !== $cache ) {
+			return $cache;
+		}
+		$now = time();
+		$ids = get_posts(
+			[
+				'post_type'      => CPT::PACK_PURCHASE_PT,
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin reports only.
+				'meta_query'     => [
+					[
+						'key'   => '_clasbpro_status',
+						'value' => Packs::STATUS_PAID,
+					],
+				],
+			]
+		);
+		$out = [];
+		foreach ( $ids as $purchase_id ) {
+			$purchase_id = (int) $purchase_id;
+			$total       = Packs::get_purchase_uses_total( $purchase_id );
+			if ( $total <= 0 ) {
+				continue;
+			}
+			$used    = min( $total, Packs::count_consumed_uses( $purchase_id ) );
+			$left    = $total - $used;
+			$price   = (int) get_post_meta( $purchase_id, '_clasbpro_amount_total', true );
+			$unit    = (int) round( $price / $total );
+			$expires = (int) get_post_meta( $purchase_id, '_clasbpro_pack_expires_at', true );
+			$created = (string) get_post_meta( $purchase_id, '_clasbpro_created_gmt', true );
+			if ( '' === $created ) {
+				$created = (string) get_post_field( 'post_date_gmt', $purchase_id );
+			}
+			$email = strtolower( trim( (string) get_post_meta( $purchase_id, '_clasbpro_customer_email', true ) ) );
+			$name  = trim( (string) get_post_meta( $purchase_id, '_clasbpro_customer_name', true ) );
+			$out[] = [
+				'id'         => $purchase_id,
+				'email'      => $email,
+				'name'       => '' !== $name ? $name : $email,
+				'pack'       => get_the_title( (int) get_post_meta( $purchase_id, '_clasbpro_pack_id', true ) ),
+				'bought'     => $created ? wp_date( 'Y-m-d', (int) strtotime( $created . ' UTC' ) ) : '',
+				'total'      => $total,
+				'used'       => $used,
+				'left'       => $left,
+				'price'      => $price,
+				'unit'       => $unit,
+				'value_left' => $left * $unit,
+				'expires'    => $expires,
+				'expired'    => $expires > 0 && $expires <= $now,
+				'active'     => $left > 0 && ! ( $expires > 0 && $expires <= $now ),
+			];
+		}
+		$cache = $out;
+		return $out;
+	}
+
+	/**
+	 * Unused coupon uses per customer email, across their active packs.
+	 *
+	 * @return array<string, int>
+	 */
+	private static function active_pack_uses_by_email(): array {
+		$by = [];
+		foreach ( self::pack_purchases() as $pp ) {
+			if ( $pp['active'] && '' !== $pp['email'] ) {
+				$by[ $pp['email'] ] = ( $by[ $pp['email'] ] ?? 0 ) + $pp['left'];
+			}
+		}
+		return $by;
+	}
+
+	private static function render_pack_liability_panel(): void {
+		$packs   = self::pack_purchases();
+		$money   = static function ( int $pence ): string {
+			return Helpers::format_stripe_amount( $pence );
+		};
+		$soon_ts = time() + 30 * DAY_IN_SECONDS;
+
+		$owed = 0;
+		$uses = 0;
+		$exp_n = 0;
+		$exp_v = 0;
+		$brk_n = 0;
+		$brk_v = 0;
+		$brk_uses = 0;
+		$exp_total_uses = 0;
+		$active = [];
+		foreach ( $packs as $pp ) {
+			if ( $pp['active'] ) {
+				$owed += $pp['value_left'];
+				$uses += $pp['left'];
+				$active[] = $pp;
+				if ( $pp['expires'] > 0 && $pp['expires'] <= $soon_ts ) {
+					++$exp_n;
+					$exp_v += $pp['value_left'];
+				}
+			} elseif ( $pp['expired'] ) {
+				$exp_total_uses += $pp['total'];
+				if ( $pp['left'] > 0 ) {
+					++$brk_n;
+					$brk_v    += $pp['value_left'];
+					$brk_uses += $pp['left'];
+				}
+			}
+		}
+		usort(
+			$active,
+			static function ( array $a, array $b ): int {
+				$ae = $a['expires'] > 0 ? $a['expires'] : PHP_INT_MAX;
+				$be = $b['expires'] > 0 ? $b['expires'] : PHP_INT_MAX;
+				return $ae <=> $be ?: $b['value_left'] <=> $a['value_left'];
+			}
+		);
+		$breakage_pct = $exp_total_uses > 0 ? round( 100 * $brk_uses / $exp_total_uses, 1 ) : 0.0;
+		?>
+		<section class="clasbpro-reports-kpis" aria-label="<?php esc_attr_e( 'Pack liability summary', 'class-bookings-with-stripe-pro' ); ?>">
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Owed in classes', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( $money( $owed ) ); ?></span>
+			</div>
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Unused uses outstanding', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( (string) $uses ); ?></span>
+			</div>
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Expiring in 30 days', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( sprintf( '%d (%s)', $exp_n, $money( $exp_v ) ) ); ?></span>
+			</div>
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Breakage (expired unused)', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( sprintf( '%s · %s%%', $money( $brk_v ), $breakage_pct ) ); ?></span>
+			</div>
+		</section>
+
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-liability-heading">
+			<div class="clasbpro-reports-panel__head">
+				<h2 id="clasbpro-reports-liability-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'Pack liability and expiry', 'class-bookings-with-stripe-pro' ); ?></h2>
+				<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'Money already taken for classes not yet delivered: unused uses × pack price ÷ pack uses. Soonest-expiring first. Breakage is the value of uses left unused on packs that have expired (the percentage is of all uses on expired packs) — it has become revenue you kept.', 'class-bookings-with-stripe-pro' ); ?></p>
+			</div>
+			<?php if ( empty( $active ) ) : ?>
+				<div class="clasbpro-reports-empty"><p><?php esc_html_e( 'No active packs with uses remaining.', 'class-bookings-with-stripe-pro' ); ?></p></div>
+			<?php else : ?>
+				<div class="clasbpro-reports-table-scroll">
+					<table class="widefat striped clasbpro-reports-table">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Customer', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Pack', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Bought', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Uses left', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Value left', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Expires', 'class-bookings-with-stripe-pro' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $active as $pp ) : ?>
+								<?php
+								$days = $pp['expires'] > 0 ? (int) ceil( ( $pp['expires'] - time() ) / DAY_IN_SECONDS ) : null;
+								$soon = null !== $days && $days <= 30;
+								?>
+								<tr<?php echo $soon ? ' class="clasbpro-pack-soon"' : ''; ?>>
+									<td><?php echo esc_html( $pp['name'] ); ?></td>
+									<td><?php echo esc_html( $pp['pack'] ); ?></td>
+									<td><?php echo esc_html( '' !== $pp['bought'] ? Helpers::format_date( $pp['bought'] ) : '—' ); ?></td>
+									<td><?php echo esc_html( sprintf( '%d of %d', $pp['left'], $pp['total'] ) ); ?></td>
+									<td><?php echo esc_html( $money( (int) $pp['value_left'] ) ); ?></td>
+									<td>
+										<?php
+										if ( null === $days ) {
+											esc_html_e( 'No expiry', 'class-bookings-with-stripe-pro' );
+										} else {
+											echo esc_html( Helpers::format_date( wp_date( 'Y-m-d', $pp['expires'] ) ) . ' · ' . sprintf( /* translators: %d: days */ _n( '%d day', '%d days', max( 0, $days ), 'class-bookings-with-stripe-pro' ), max( 0, $days ) ) );
+										}
+										?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Per-customer booking history for retention: from paid bookings only.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function retention_customers(): array {
+		$today = wp_date( 'Y-m-d' );
+		$by    = [];
+		foreach ( self::paid_bookings_rows() as $row ) {
+			$email = (string) $row['email'];
+			if ( '' === $email || ! is_email( $email ) ) {
+				continue;
+			}
+			if ( ! isset( $by[ $email ] ) ) {
+				$by[ $email ] = [
+					'email'         => $email,
+					'name'          => '',
+					'name_ts'       => 0,
+					'bookings'      => 0,
+					'ltv'           => 0,
+					'last_class'    => '',
+					'has_upcoming'  => false,
+					'first_ts'      => 0,
+					'created_days'  => [],
+					'created_stamps' => [],
+				];
+			}
+			$c = &$by[ $email ];
+			++$c['bookings'];
+			$c['ltv'] += (int) $row['income'];
+
+			$date = (string) $row['class_date'];
+			if ( '' !== $date ) {
+				if ( $date >= $today ) {
+					$c['has_upcoming'] = true;
+				} elseif ( $date > $c['last_class'] ) {
+					$c['last_class'] = $date;
+				}
+			}
+			$ts = '' !== (string) $row['created_gmt'] ? (int) strtotime( (string) $row['created_gmt'] . ' UTC' ) : 0;
+			if ( $ts > 0 ) {
+				if ( 0 === $c['first_ts'] || $ts < $c['first_ts'] ) {
+					$c['first_ts'] = $ts;
+				}
+				$c['created_stamps'][] = $ts;
+				if ( $ts >= $c['name_ts'] ) {
+					$c['name_ts'] = $ts;
+					$c['name']    = (string) $row['name'];
+				}
+			}
+			unset( $c );
+		}
+		return $by;
+	}
+
+	/**
+	 * Customers with at least $min_bookings paid bookings, nothing upcoming, and no class in the last $days days.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private static function lapsed_customers( int $min_bookings, int $days ): array {
+		$uses_left = self::active_pack_uses_by_email();
+		$today     = wp_date( 'Y-m-d' );
+		$cutoff    = wp_date( 'Y-m-d', time() - $days * DAY_IN_SECONDS );
+		$out       = [];
+		foreach ( self::retention_customers() as $c ) {
+			if ( $c['bookings'] < $min_bookings || $c['has_upcoming'] || '' === $c['last_class'] || $c['last_class'] > $cutoff ) {
+				continue;
+			}
+			$since = (int) floor( ( strtotime( $today . ' 12:00:00 UTC' ) - strtotime( $c['last_class'] . ' 12:00:00 UTC' ) ) / DAY_IN_SECONDS );
+			$out[] = [
+				'name'       => '' !== $c['name'] ? $c['name'] : $c['email'],
+				'email'      => $c['email'],
+				'bookings'   => $c['bookings'],
+				'ltv'        => $c['ltv'],
+				'last_class' => $c['last_class'],
+				'days_since' => $since,
+				'uses_left'  => $uses_left[ $c['email'] ] ?? 0,
+			];
+		}
+		usort(
+			$out,
+			static function ( array $a, array $b ): int {
+				return $b['uses_left'] <=> $a['uses_left'] ?: $b['ltv'] <=> $a['ltv'];
+			}
+		);
+		return $out;
+	}
+
+	/**
+	 * Share of each month's first-time customers who booked again (on a different day) within 30 / 60 / 90 days.
+	 * Only customers whose window has fully elapsed are counted for that window.
+	 *
+	 * @return array{rows: list<array<string, mixed>>, total: array<string, mixed>}
+	 */
+	private static function retention_cohorts(): array {
+		$now     = time();
+		$windows = [ 30, 60, 90 ];
+		$cohorts = [];
+		$blank   = static function () use ( $windows ): array {
+			$r = [ 'customers' => 0 ];
+			foreach ( $windows as $w ) {
+				$r[ 'eligible_' . $w ] = 0;
+				$r[ 'returned_' . $w ] = 0;
+			}
+			return $r;
+		};
+		$total = $blank();
+		foreach ( self::retention_customers() as $c ) {
+			if ( $c['first_ts'] <= 0 ) {
+				continue;
+			}
+			$month = wp_date( 'Y-m', $c['first_ts'] );
+			if ( ! isset( $cohorts[ $month ] ) ) {
+				$cohorts[ $month ] = $blank();
+			}
+			++$cohorts[ $month ]['customers'];
+			++$total['customers'];
+			$first_day = wp_date( 'Y-m-d', $c['first_ts'] );
+			foreach ( $windows as $w ) {
+				if ( $c['first_ts'] + $w * DAY_IN_SECONDS > $now ) {
+					continue;
+				}
+				++$cohorts[ $month ][ 'eligible_' . $w ];
+				++$total[ 'eligible_' . $w ];
+				foreach ( $c['created_stamps'] as $ts ) {
+					if ( $ts <= $c['first_ts'] + $w * DAY_IN_SECONDS && wp_date( 'Y-m-d', $ts ) > $first_day ) {
+						++$cohorts[ $month ][ 'returned_' . $w ];
+						++$total[ 'returned_' . $w ];
+						break;
+					}
+				}
+			}
+		}
+		krsort( $cohorts );
+		$rows = [];
+		foreach ( $cohorts as $month => $r ) {
+			$r['month'] = $month;
+			$rows[]     = $r;
+		}
+		return [
+			'rows'  => $rows,
+			'total' => $total,
+		];
+	}
+
+	private static function retention_filters(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only filter UI.
+		$min  = isset( $_GET['min_bookings'] ) ? absint( (string) wp_unslash( $_GET['min_bookings'] ) ) : 2;
+		$days = isset( $_GET['lapsed_days'] ) ? absint( (string) wp_unslash( $_GET['lapsed_days'] ) ) : 30;
+		// phpcs:enable
+		return [
+			'min'  => in_array( $min, [ 1, 2, 3, 5, 10 ], true ) ? $min : 2,
+			'days' => in_array( $days, [ 14, 30, 60, 90 ], true ) ? $days : 30,
+		];
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	private static function retention_csv_payload(): array {
+		$f    = self::retention_filters();
+		$rows = [];
+		foreach ( self::lapsed_customers( $f['min'], $f['days'] ) as $r ) {
+			$rows[] = [
+				$r['email'],
+				$r['name'],
+				$r['bookings'],
+				number_format( $r['ltv'] / 100, 2, '.', '' ),
+				$r['last_class'],
+				$r['days_since'],
+				$r['uses_left'],
+			];
+		}
+		return [
+			'headers'  => [ 'Email', 'Name', 'Bookings', 'Lifetime value', 'Last class', 'Days since', 'Coupon uses left' ],
+			'rows'     => $rows,
+			'filename' => 'clasbpro-lapsed-customers-' . wp_date( 'Y-m-d' ) . '.csv',
+		];
+	}
+
+	private static function render_retention_view(): void {
+		$f       = self::retention_filters();
+		$lapsed  = self::lapsed_customers( $f['min'], $f['days'] );
+		$cohorts = self::retention_cohorts();
+		$money   = static function ( int $pence ): string {
+			return Helpers::format_stripe_amount( $pence );
+		};
+		$pct     = static function ( array $r, int $w ): string {
+			$e = (int) $r[ 'eligible_' . $w ];
+			if ( $e <= 0 ) {
+				return '—';
+			}
+			return sprintf( '%s%% (%d/%d)', round( 100 * (int) $r[ 'returned_' . $w ] / $e, 1 ), (int) $r[ 'returned_' . $w ], $e );
+		};
+		$with_uses = count( array_filter( $lapsed, static fn( array $r ): bool => $r['uses_left'] > 0 ) );
+		?>
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-lapsed-heading">
+			<div class="clasbpro-reports-panel__head clasbpro-reports-panel__head--split">
+				<div class="clasbpro-reports-panel__head-main">
+					<h2 id="clasbpro-reports-lapsed-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'Lapsed customers (win-back list)', 'class-bookings-with-stripe-pro' ); ?></h2>
+					<p class="clasbpro-reports-panel__desc">
+						<?php
+						printf(
+							/* translators: 1: number of customers, 2: number with unused coupon uses */
+							esc_html__( 'Regulars with nothing booked ahead and no class recently. %1$d customers match, %2$d of them still hold unused coupon uses (listed first). Lifetime value counts coupon bookings at pack price ÷ uses.', 'class-bookings-with-stripe-pro' ),
+							count( $lapsed ),
+							$with_uses
+						);
+						?>
+					</p>
+				</div>
+				<div class="clasbpro-reports-customers-toolbar">
+					<form class="clasbpro-reports-year-form" method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+						<input type="hidden" name="post_type" value="<?php echo esc_attr( CPT::CLASS_PT ); ?>" />
+						<input type="hidden" name="page" value="clasbpro-reports" />
+						<input type="hidden" name="view" value="retention" />
+						<label class="clasbpro-reports-year-form__label" for="clasbpro-lapsed-min"><?php esc_html_e( 'At least', 'class-bookings-with-stripe-pro' ); ?></label>
+						<select class="clasbpro-reports-year-form__select" id="clasbpro-lapsed-min" name="min_bookings" onchange="this.form.submit()">
+							<?php foreach ( [ 1, 2, 3, 5, 10 ] as $n ) : ?>
+								<option value="<?php echo esc_attr( (string) $n ); ?>"<?php selected( $f['min'], $n ); ?>><?php echo esc_html( sprintf( /* translators: %d: bookings */ _n( '%d booking', '%d bookings', $n, 'class-bookings-with-stripe-pro' ), $n ) ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<label class="clasbpro-reports-year-form__label" for="clasbpro-lapsed-days"><?php esc_html_e( 'None for', 'class-bookings-with-stripe-pro' ); ?></label>
+						<select class="clasbpro-reports-year-form__select" id="clasbpro-lapsed-days" name="lapsed_days" onchange="this.form.submit()">
+							<?php foreach ( [ 14, 30, 60, 90 ] as $d ) : ?>
+								<option value="<?php echo esc_attr( (string) $d ); ?>"<?php selected( $f['days'], $d ); ?>><?php echo esc_html( sprintf( /* translators: %d: days */ __( '%d days', 'class-bookings-with-stripe-pro' ), $d ) ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</form>
+					<button type="button" class="button button-secondary clasbpro-reports-btn" id="clasbpro-reports-lapsed-csv"><?php esc_html_e( 'Download CSV', 'class-bookings-with-stripe-pro' ); ?></button>
+				</div>
+			</div>
+			<?php if ( empty( $lapsed ) ) : ?>
+				<div class="clasbpro-reports-empty"><p><?php esc_html_e( 'No lapsed customers match these settings.', 'class-bookings-with-stripe-pro' ); ?></p></div>
+			<?php else : ?>
+				<div class="clasbpro-reports-table-scroll">
+					<table class="widefat striped clasbpro-reports-table">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Customer', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Email', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Bookings', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Lifetime value', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Last class', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Days since', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Coupon uses left', 'class-bookings-with-stripe-pro' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $lapsed as $r ) : ?>
+								<tr>
+									<td><?php echo esc_html( $r['name'] ); ?></td>
+									<td><?php echo esc_html( $r['email'] ); ?></td>
+									<td><?php echo esc_html( (string) $r['bookings'] ); ?></td>
+									<td><?php echo esc_html( $money( (int) $r['ltv'] ) ); ?></td>
+									<td><?php echo esc_html( Helpers::format_date( $r['last_class'] ) ); ?></td>
+									<td><?php echo esc_html( (string) $r['days_since'] ); ?></td>
+									<td><?php echo esc_html( $r['uses_left'] > 0 ? (string) $r['uses_left'] : '—' ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			<?php endif; ?>
+		</section>
+
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-cohorts-heading">
+			<div class="clasbpro-reports-panel__head">
+				<h2 id="clasbpro-reports-cohorts-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'New customers who book again', 'class-bookings-with-stripe-pro' ); ?></h2>
+				<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'Customers grouped by the month of their first paid booking. “Booked again” means another paid booking made on a later day within 30, 60 or 90 days. A column only counts customers whose window has fully passed, shown as returned/eligible.', 'class-bookings-with-stripe-pro' ); ?></p>
+			</div>
+			<?php if ( empty( $cohorts['rows'] ) ) : ?>
+				<div class="clasbpro-reports-empty"><p><?php esc_html_e( 'No bookings yet.', 'class-bookings-with-stripe-pro' ); ?></p></div>
+			<?php else : ?>
+				<div class="clasbpro-reports-table-scroll">
+					<table class="widefat striped clasbpro-reports-table">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'First booked', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'New customers', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Booked again within 30 days', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'within 60 days', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'within 90 days', 'class-bookings-with-stripe-pro' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $cohorts['rows'] as $r ) : ?>
+								<tr>
+									<td><?php echo esc_html( wp_date( 'F Y', (int) strtotime( $r['month'] . '-01 12:00:00 UTC' ) ) ); ?></td>
+									<td><?php echo esc_html( (string) $r['customers'] ); ?></td>
+									<td><?php echo esc_html( $pct( $r, 30 ) ); ?></td>
+									<td><?php echo esc_html( $pct( $r, 60 ) ); ?></td>
+									<td><?php echo esc_html( $pct( $r, 90 ) ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+						<tfoot>
+							<tr>
+								<th><?php esc_html_e( 'All', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php echo esc_html( (string) $cohorts['total']['customers'] ); ?></th>
+								<th><?php echo esc_html( $pct( $cohorts['total'], 30 ) ); ?></th>
+								<th><?php echo esc_html( $pct( $cohorts['total'], 60 ) ); ?></th>
+								<th><?php echo esc_html( $pct( $cohorts['total'], 90 ) ); ?></th>
+							</tr>
+						</tfoot>
+					</table>
+				</div>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Checkouts for one calendar year (by the day the booking was started):
+	 * completed (paid/refunded), abandoned (expired, or pending past its hold), in progress (hold still open).
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function checkouts_report( int $year ): array {
+		static $cache = [];
+		if ( isset( $cache[ $year ] ) ) {
+			return $cache[ $year ];
+		}
+		$now   = time();
+		$start = sprintf( '%d-01-01 00:00:00', $year );
+		$end   = sprintf( '%d-12-31 23:59:59', $year );
+
+		$ids = get_posts(
+			[
+				'post_type'      => CPT::BOOKING_PT,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin reports only.
+				'meta_query'     => [
+					[
+						'key'     => '_clasbpro_created_gmt',
+						'value'   => [ $start, $end ],
+						'compare' => 'BETWEEN',
+					],
+				],
+			]
+		);
+
+		$weeks    = [];
+		$by_class = [];
+		$recent   = [];
+		$tot      = [ 'started' => 0, 'completed' => 0, 'abandoned' => 0, 'progress' => 0, 'lost' => 0 ];
+		foreach ( $ids as $booking_id ) {
+			$booking_id = (int) $booking_id;
+			if ( 'custom_payment' === (string) get_post_meta( $booking_id, '_clasbpro_type', true ) ) {
+				continue;
+			}
+			$status = (string) get_post_meta( $booking_id, '_clasbpro_status', true );
+			$expiry = (int) get_post_meta( $booking_id, '_clasbpro_expires_at', true );
+			if ( Bookings::STATUS_PAID === $status || Bookings::STATUS_REFUNDED === $status ) {
+				$kind = 'completed';
+			} elseif ( Bookings::STATUS_EXPIRED === $status || ( Bookings::STATUS_PENDING === $status && $expiry > 0 && $expiry <= $now ) ) {
+				$kind = 'abandoned';
+			} elseif ( Bookings::STATUS_PENDING === $status ) {
+				$kind = 'progress';
+			} else {
+				continue;
+			}
+
+			$created = (string) get_post_meta( $booking_id, '_clasbpro_created_gmt', true );
+			$week    = self::week_start( substr( $created, 0, 10 ) );
+			$amount  = (int) get_post_meta( $booking_id, '_clasbpro_amount_total', true );
+			$class   = (int) get_post_meta( $booking_id, '_clasbpro_class_id', true );
+
+			if ( ! isset( $weeks[ $week ] ) ) {
+				$weeks[ $week ] = [ 'completed' => 0, 'abandoned' => 0, 'progress' => 0 ];
+			}
+			++$weeks[ $week ][ $kind ];
+			++$tot['started'];
+			++$tot[ $kind ];
+			if ( 'abandoned' === $kind ) {
+				$tot['lost'] += $amount;
+			}
+
+			if ( ! isset( $by_class[ $class ] ) ) {
+				$title = $class > 0 ? get_the_title( $class ) : '';
+				$by_class[ $class ] = [
+					'class'     => '' !== $title ? $title : __( '(unknown class)', 'class-bookings-with-stripe-pro' ),
+					'started'   => 0,
+					'completed' => 0,
+					'abandoned' => 0,
+					'progress'  => 0,
+					'lost'      => 0,
+				];
+			}
+			++$by_class[ $class ]['started'];
+			++$by_class[ $class ][ $kind ];
+			if ( 'abandoned' === $kind ) {
+				$by_class[ $class ]['lost'] += $amount;
+				$recent[] = [
+					'created'    => $created,
+					'class'      => $by_class[ $class ]['class'],
+					'class_date' => (string) get_post_meta( $booking_id, '_clasbpro_class_date', true ),
+					'name'       => trim( (string) get_post_meta( $booking_id, '_clasbpro_customer_name', true ) ),
+					'email'      => (string) get_post_meta( $booking_id, '_clasbpro_customer_email', true ),
+					'amount'     => $amount,
+					'url'        => (string) get_edit_post_link( $booking_id, 'raw' ),
+				];
+			}
+		}
+
+		ksort( $weeks );
+		uasort(
+			$by_class,
+			static function ( array $a, array $b ): int {
+				return $b['abandoned'] <=> $a['abandoned'] ?: $b['started'] <=> $a['started'];
+			}
+		);
+		usort(
+			$recent,
+			static function ( array $a, array $b ): int {
+				return strcmp( $b['created'], $a['created'] );
+			}
+		);
+
+		$points = [];
+		foreach ( $weeks as $week => $w ) {
+			$points[] = [
+				'x'         => $week,
+				'completed' => $w['completed'],
+				'abandoned' => $w['abandoned'],
+				'progress'  => $w['progress'],
+			];
+		}
+
+		$cache[ $year ] = [
+			'totals'   => $tot,
+			'by_class' => array_values( $by_class ),
+			'recent'   => array_slice( $recent, 0, 30 ),
+			'chart'    => [
+				'hasData' => ! empty( $points ),
+				'points'  => $points,
+				'i18n'    => [
+					'completed' => __( 'Completed', 'class-bookings-with-stripe-pro' ),
+					'abandoned' => __( 'Abandoned', 'class-bookings-with-stripe-pro' ),
+					'progress'  => __( 'In progress', 'class-bookings-with-stripe-pro' ),
+					'weekOf'    => __( 'Week of', 'class-bookings-with-stripe-pro' ),
+					'checkouts' => __( 'Checkouts', 'class-bookings-with-stripe-pro' ),
+				],
+			],
+		];
+		return $cache[ $year ];
+	}
+
+	private static function render_checkouts_view(): void {
+		$year     = self::reports_year();
+		$r        = self::checkouts_report( $year );
+		$t        = $r['totals'];
+		$current  = (int) wp_date( 'Y' );
+		$year_min = max( 2018, $current - 12 );
+		$year_max = $current + 1;
+		$money    = static function ( int $pence ): string {
+			return Helpers::format_stripe_amount( $pence );
+		};
+		$decided  = $t['completed'] + $t['abandoned'];
+		$conv     = $decided > 0 ? round( 100 * $t['completed'] / $decided, 1 ) : 0.0;
+		?>
+		<section class="clasbpro-reports-kpis" aria-label="<?php esc_attr_e( 'Checkout summary', 'class-bookings-with-stripe-pro' ); ?>">
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Checkouts started', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( (string) $t['started'] ); ?></span>
+			</div>
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Completed', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( (string) $t['completed'] ); ?></span>
+			</div>
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Abandoned', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( (string) $t['abandoned'] ); ?></span>
+			</div>
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Completion rate', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( $conv . '%' ); ?></span>
+			</div>
+			<div class="clasbpro-reports-kpi">
+				<span class="clasbpro-reports-kpi__label"><?php esc_html_e( 'Revenue left on the table', 'class-bookings-with-stripe-pro' ); ?></span>
+				<span class="clasbpro-reports-kpi__value"><?php echo esc_html( $money( (int) $t['lost'] ) ); ?></span>
+			</div>
+		</section>
+
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-checkouts-heading">
+			<div class="clasbpro-reports-panel__head clasbpro-reports-panel__head--split">
+				<div class="clasbpro-reports-panel__head-main">
+					<h2 id="clasbpro-reports-checkouts-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'Checkouts per week', 'class-bookings-with-stripe-pro' ); ?></h2>
+					<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'By the week the checkout was started. Abandoned = the hold expired without payment. In progress = a hold that is still open. Completion rate = completed ÷ (completed + abandoned). Revenue left on the table is the price of the abandoned checkouts; it is an upper bound, since some people retry and pay.', 'class-bookings-with-stripe-pro' ); ?></p>
+				</div>
+				<form class="clasbpro-reports-year-form" method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+					<input type="hidden" name="post_type" value="<?php echo esc_attr( CPT::CLASS_PT ); ?>" />
+					<input type="hidden" name="page" value="clasbpro-reports" />
+					<input type="hidden" name="view" value="checkouts" />
+					<label class="clasbpro-reports-year-form__label" for="clasbpro-checkouts-year"><?php esc_html_e( 'Year', 'class-bookings-with-stripe-pro' ); ?></label>
+					<select class="clasbpro-reports-year-form__select" id="clasbpro-checkouts-year" name="clasbpro_year" onchange="this.form.submit()">
+						<?php for ( $y = $year_min; $y <= $year_max; $y++ ) : ?>
+							<option value="<?php echo esc_attr( (string) $y ); ?>"<?php selected( $year, $y ); ?>><?php echo esc_html( (string) $y ); ?></option>
+						<?php endfor; ?>
+					</select>
+				</form>
+			</div>
+			<?php if ( empty( $r['chart']['hasData'] ) ) : ?>
+				<div class="clasbpro-reports-empty"><p><?php esc_html_e( 'No checkouts started in this year.', 'class-bookings-with-stripe-pro' ); ?></p></div>
+			<?php else : ?>
+				<div class="clasbpro-reports-chartjs" role="img" aria-label="<?php esc_attr_e( 'Completed and abandoned checkouts per week', 'class-bookings-with-stripe-pro' ); ?>">
+					<canvas id="clasbpro-reports-checkouts-chart"></canvas>
+				</div>
+			<?php endif; ?>
+		</section>
+
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-checkouts-class-heading">
+			<div class="clasbpro-reports-panel__head">
+				<h2 id="clasbpro-reports-checkouts-class-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'By class', 'class-bookings-with-stripe-pro' ); ?></h2>
+				<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'Most abandoned first.', 'class-bookings-with-stripe-pro' ); ?></p>
+			</div>
+			<div class="clasbpro-reports-table-scroll">
+				<table class="widefat striped clasbpro-reports-table">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Class', 'class-bookings-with-stripe-pro' ); ?></th>
+							<th><?php esc_html_e( 'Started', 'class-bookings-with-stripe-pro' ); ?></th>
+							<th><?php esc_html_e( 'Completed', 'class-bookings-with-stripe-pro' ); ?></th>
+							<th><?php esc_html_e( 'Abandoned', 'class-bookings-with-stripe-pro' ); ?></th>
+							<th><?php esc_html_e( 'Completion', 'class-bookings-with-stripe-pro' ); ?></th>
+							<th><?php esc_html_e( 'Left on the table', 'class-bookings-with-stripe-pro' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $r['by_class'] as $c ) : ?>
+							<?php $d = $c['completed'] + $c['abandoned']; ?>
+							<tr>
+								<td><?php echo esc_html( $c['class'] ); ?></td>
+								<td><?php echo esc_html( (string) $c['started'] ); ?></td>
+								<td><?php echo esc_html( (string) $c['completed'] ); ?></td>
+								<td><?php echo esc_html( (string) $c['abandoned'] ); ?></td>
+								<td><?php echo esc_html( $d > 0 ? round( 100 * $c['completed'] / $d, 1 ) . '%' : '—' ); ?></td>
+								<td><?php echo esc_html( $money( (int) $c['lost'] ) ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-abandoned-heading">
+			<div class="clasbpro-reports-panel__head">
+				<h2 id="clasbpro-reports-abandoned-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'Recent abandoned checkouts', 'class-bookings-with-stripe-pro' ); ?></h2>
+				<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'Latest 30, newest first. Click a name to open the booking.', 'class-bookings-with-stripe-pro' ); ?></p>
+			</div>
+			<?php if ( empty( $r['recent'] ) ) : ?>
+				<div class="clasbpro-reports-empty"><p><?php esc_html_e( 'No abandoned checkouts.', 'class-bookings-with-stripe-pro' ); ?></p></div>
+			<?php else : ?>
+				<div class="clasbpro-reports-table-scroll">
+					<table class="widefat striped clasbpro-reports-table">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Started', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Customer', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Class', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Class date', 'class-bookings-with-stripe-pro' ); ?></th>
+								<th><?php esc_html_e( 'Amount', 'class-bookings-with-stripe-pro' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $r['recent'] as $a ) : ?>
+								<tr>
+									<td><?php echo esc_html( wp_date( 'j M Y, H:i', (int) strtotime( $a['created'] . ' UTC' ) ) ); ?></td>
+									<td>
+										<?php
+										$who = '' !== $a['name'] ? $a['name'] : ( '' !== $a['email'] ? $a['email'] : '—' );
+										if ( '' !== $a['url'] ) {
+											printf( '<a href="%s">%s</a>', esc_url( $a['url'] ), esc_html( $who ) );
+										} else {
+											echo esc_html( $who );
+										}
+										if ( '' !== $a['name'] && '' !== $a['email'] ) {
+											echo ' <span class="clasbpro-profit-customers__email">' . esc_html( $a['email'] ) . '</span>';
+										}
+										?>
+									</td>
+									<td><?php echo esc_html( $a['class'] ); ?></td>
+									<td><?php echo esc_html( '' !== $a['class_date'] ? Helpers::format_date( $a['class_date'] ) : '—' ); ?></td>
+									<td><?php echo esc_html( $money( (int) $a['amount'] ) ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
 				</div>
 			<?php endif; ?>
 		</section>
