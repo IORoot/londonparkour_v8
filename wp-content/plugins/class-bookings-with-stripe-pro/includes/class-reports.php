@@ -71,6 +71,22 @@ abstract class Reports {
 		);
 	}
 
+	/**
+	 * Cache-buster for the Reports screen assets. Uses the newest file mtime so a
+	 * deploy always changes the URLs; a constant version let caches serve stale CSS/JS.
+	 */
+	private static function assets_version(): string {
+		static $version = null;
+		if ( null === $version ) {
+			$mtime = 0;
+			foreach ( glob( CLASBOWPRO_DIR . 'assets/cbfs-booking-reports-*' ) ?: [] as $file ) {
+				$mtime = max( $mtime, (int) filemtime( $file ) );
+			}
+			$version = $mtime ? CLASBOWPRO_VERSION . '.' . $mtime : CLASBOWPRO_VERSION;
+		}
+		return $version;
+	}
+
 	public static function enqueue_assets( string $hook ): void {
 		if ( '' === self::$page_hook || $hook !== self::$page_hook ) {
 			return;
@@ -80,7 +96,7 @@ abstract class Reports {
 			'clasbpro-reports',
 			CLASBOWPRO_URL . 'assets/cbfs-booking-reports-admin.css',
 			[],
-			CLASBOWPRO_VERSION
+			self::assets_version()
 		);
 
 		wp_enqueue_script(
@@ -119,7 +135,7 @@ abstract class Reports {
 				'clasbpro-reports-chart',
 				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-chart.js',
 				[ 'clasbpro-chart', 'clasbpro-chart-adapter-date-fns', 'clasbpro-chartjs-zoom' ],
-				CLASBOWPRO_VERSION,
+				self::assets_version(),
 				true
 			);
 			wp_localize_script(
@@ -141,7 +157,7 @@ abstract class Reports {
 				'clasbpro-reports-class-charts',
 				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-class-charts.js',
 				[ 'clasbpro-chart', 'clasbpro-chart-adapter-date-fns' ],
-				CLASBOWPRO_VERSION,
+				self::assets_version(),
 				true
 			);
 			wp_localize_script(
@@ -177,7 +193,7 @@ abstract class Reports {
 				'clasbpro-reports-coupons-chart',
 				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-coupons-chart.js',
 				[ 'clasbpro-chart', 'clasbpro-chart-adapter-date-fns', 'clasbpro-chartjs-zoom' ],
-				CLASBOWPRO_VERSION,
+				self::assets_version(),
 				true
 			);
 			wp_localize_script(
@@ -213,7 +229,7 @@ abstract class Reports {
 				'clasbpro-reports-profit-chart',
 				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-profit-chart.js',
 				[ 'clasbpro-chart', 'clasbpro-chart-adapter-date-fns', 'clasbpro-chartjs-zoom' ],
-				CLASBOWPRO_VERSION,
+				self::assets_version(),
 				true
 			);
 			wp_localize_script(
@@ -228,7 +244,7 @@ abstract class Reports {
 				'clasbpro-reports-retention',
 				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-retention.js',
 				[],
-				CLASBOWPRO_VERSION,
+				self::assets_version(),
 				true
 			);
 			wp_localize_script( 'clasbpro-reports-retention', 'clasbproRetention', self::retention_csv_payload() );
@@ -246,7 +262,7 @@ abstract class Reports {
 				'clasbpro-reports-checkouts-chart',
 				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-checkouts-chart.js',
 				[ 'clasbpro-chart', 'clasbpro-chart-adapter-date-fns' ],
-				CLASBOWPRO_VERSION,
+				self::assets_version(),
 				true
 			);
 			wp_localize_script( 'clasbpro-reports-checkouts-chart', 'clasbproCheckoutsChart', self::checkouts_report( self::reports_year() )['chart'] );
@@ -257,7 +273,7 @@ abstract class Reports {
 				'clasbpro-reports-customers',
 				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-customers.js',
 				[],
-				CLASBOWPRO_VERSION,
+				self::assets_version(),
 				true
 			);
 			wp_localize_script(
