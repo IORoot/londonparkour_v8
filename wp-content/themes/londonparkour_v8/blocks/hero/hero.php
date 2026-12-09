@@ -404,8 +404,7 @@ $lp_show_coords = ( '' !== $lp_initial_coords || '' !== $lp_coordinates );
 							<span class="font-label text-fix--2 font-normal tracking-[0.3px] text-neutral-content/70 truncate group-hover:text-neutral transition-colors duration-150"><?php echo esc_html( (string) $lp_next['meta'] ); ?></span>
 						</div>
 						<span class="shrink-0 flex items-center gap-2">
-							<span class="font-label text-fix--2 font-semibold tracking-[0.6px] uppercase text-primary group-hover:text-neutral transition-colors duration-150"><?php echo esc_html( (string) $lp_next['spaces'] ); ?></span>
-							<?php lp_icon( 'icon-arrow-right', 'w-3.5 h-3.5 shrink-0 text-primary group-hover:text-neutral transition-colors duration-150' ); ?>
+							<?php lp_icon( 'icon-arrow-right', 'w-6 h-6 shrink-0 text-primary group-hover:text-neutral transition-colors duration-150' ); ?>
 						</span>
 					</div>
 					<?php if ( ! empty( $lp_next['facts'] ) && is_array( $lp_next['facts'] ) ) : ?>

@@ -152,6 +152,10 @@ $lp_facts    = is_array( $args['facts'] ?? null ) ? $args['facts'] : array();
 $lp_fare_lbl = (string) ( $args['fare_label'] ?? 'FARE' );
 $lp_fare_t   = (string) ( $args['fare'] ?? '£15' );
 $lp_spaces   = (string) ( $args['spaces'] ?? '' );
+// Owner request: no seat count on agenda cards. Status labels (e.g. FULL) still show.
+if ( preg_match( '/^\d+\s+LEFT$/i', trim( $lp_spaces ) ) ) {
+	$lp_spaces = '';
+}
 $lp_cta      = $lp_past ? 'PASSED' : ( $lp_cancelled ? 'CANCELLED' : (string) ( $args['cta_label'] ?? 'BOOK' ) );
 $lp_spaces_d = $lp_past ? 'PASSED' : ( $lp_cancelled ? 'CANCELLED' : $lp_spaces );
 $lp_href     = $lp_past ? '' : (string) ( $args['href'] ?? '' );
