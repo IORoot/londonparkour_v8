@@ -947,3 +947,195 @@ body.clasbpro-reports .clasbpro-coupon-toggles__only:focus-visible {
 		max-height: 320px;
 	}
 }
+
+/* Profit tab */
+body.clasbpro-reports .clasbpro-profit-rates {
+	margin: 16px 24px 0;
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	background: #fff;
+}
+
+body.clasbpro-reports .clasbpro-profit-rates > summary {
+	padding: 12px 14px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+body.clasbpro-reports .clasbpro-profit-rates__now {
+	margin-left: 10px;
+	color: #64748b;
+	font-weight: 400;
+	font-size: 12px;
+}
+
+body.clasbpro-reports .clasbpro-profit-rates__form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 16px;
+	padding: 0 14px 14px;
+}
+
+body.clasbpro-reports .clasbpro-profit-rates__form label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 12px;
+	color: #475569;
+}
+
+body.clasbpro-reports .clasbpro-profit-rates__form .description {
+	flex-basis: 100%;
+	margin: 0;
+}
+
+body.clasbpro-reports .clasbpro-profit-toggle {
+	margin: 16px 24px 0;
+}
+
+body.clasbpro-reports .clasbpro-profit-coaches {
+	margin: 16px 24px 24px;
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	background: #fff;
+	overflow: hidden;
+}
+
+body.clasbpro-reports .clasbpro-profit-row {
+	display: grid;
+	grid-template-columns: minmax(140px, 2fr) repeat(5, minmax(70px, 1fr));
+	gap: 12px;
+	align-items: center;
+	padding: 12px 16px;
+}
+
+body.clasbpro-reports .clasbpro-profit-row > span:not(:first-child) {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+body.clasbpro-reports .clasbpro-profit-row--head {
+	background: #f8fafc;
+	border-bottom: 1px solid #e2e8f0;
+	color: #64748b;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+body.clasbpro-reports .clasbpro-profit-row--total {
+	border-top: 1px solid #e2e8f0;
+	background: #f8fafc;
+	font-weight: 600;
+}
+
+body.clasbpro-reports .clasbpro-profit-coach {
+	border-bottom: 1px solid #e2e8f0;
+}
+
+body.clasbpro-reports .clasbpro-profit-coach > summary {
+	cursor: pointer;
+	list-style: none;
+}
+
+body.clasbpro-reports .clasbpro-profit-coach > summary::-webkit-details-marker {
+	display: none;
+}
+
+body.clasbpro-reports .clasbpro-profit-coach > summary:hover {
+	background: #f1f5f9;
+}
+
+body.clasbpro-reports .clasbpro-profit-coach[open] > summary {
+	background: #f1f5f9;
+}
+
+body.clasbpro-reports .clasbpro-profit-row__name::before {
+	content: '▸';
+	display: inline-block;
+	margin-right: 8px;
+	color: #94a3b8;
+	transition: transform 0.12s ease;
+}
+
+body.clasbpro-reports .clasbpro-profit-coach[open] .clasbpro-profit-row__name::before {
+	transform: rotate(90deg);
+}
+
+body.clasbpro-reports .clasbpro-profit-row__name {
+	font-weight: 600;
+}
+
+body.clasbpro-reports .clasbpro-profit-row__profit {
+	font-weight: 600;
+}
+
+body.clasbpro-reports .clasbpro-profit-coach .clasbpro-reports-table-scroll {
+	padding: 0 16px 16px;
+}
+
+/* Profit tab: expandable class-date rows with customer detail */
+body.clasbpro-reports .clasbpro-profit-session {
+	cursor: pointer;
+}
+
+body.clasbpro-reports .clasbpro-profit-session:hover td,
+body.clasbpro-reports .clasbpro-profit-session.is-open td {
+	background: #eef2f7;
+}
+
+body.clasbpro-reports .clasbpro-profit-session__caret {
+	display: inline-block;
+	color: #94a3b8;
+	transition: transform 0.12s ease;
+}
+
+body.clasbpro-reports .clasbpro-profit-session.is-open .clasbpro-profit-session__caret {
+	transform: rotate(90deg);
+}
+
+body.clasbpro-reports .clasbpro-profit-detail td {
+	padding: 0 0 12px 28px;
+	background: #fff;
+}
+
+body.clasbpro-reports .clasbpro-profit-customers {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+
+body.clasbpro-reports .clasbpro-profit-customers th {
+	padding: 6px 10px;
+	color: #64748b;
+	font-weight: 600;
+	text-align: left;
+	border-bottom: 1px solid #e2e8f0;
+}
+
+body.clasbpro-reports .clasbpro-profit-customers td {
+	padding: 6px 10px;
+	border-bottom: 1px solid #f1f5f9;
+	background: transparent;
+}
+
+body.clasbpro-reports .clasbpro-profit-customers__email {
+	color: #94a3b8;
+}
+
+body.clasbpro-reports .clasbpro-profit-pill {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: #e2e8f0;
+	color: #334155;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+body.clasbpro-reports .clasbpro-profit-pill--coupon {
+	background: #fef3c7;
+	color: #92400e;
+}

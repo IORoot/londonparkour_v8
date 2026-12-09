@@ -15,6 +15,10 @@ abstract class Reports {
 	private const VIEW_CLASSES  = 'classes';
 	private const VIEW_BOOKINGS = 'bookings';
 	private const VIEW_COUPONS  = 'coupons';
+	private const VIEW_PROFIT   = 'profit';
+
+	private const PROFIT_RATES_OPTION = 'clasbpro_profit_rates';
+	private const PROFIT_RATES_ACTION = 'clasbpro_save_profit_rates';
 	private const CACHE_KEY     = 'clasbpro_reports_paid_bookings_v1';
 	private const CACHE_TTL     = 600;
 	private const CHART_MONTHS  = 12;
@@ -36,6 +40,7 @@ abstract class Reports {
 		add_action( 'admin_enqueue_scripts', [ self::class, 'enqueue_assets' ] );
 		add_filter( 'admin_body_class', [ self::class, 'filter_body_class' ] );
 		add_action( 'save_post_' . CPT::BOOKING_PT, [ self::class, 'invalidate_cache' ] );
+		add_action( 'admin_post_' . self::PROFIT_RATES_ACTION, [ self::class, 'handle_save_profit_rates' ] );
 	}
 
 	public static function invalidate_cache(): void {
@@ -180,6 +185,42 @@ abstract class Reports {
 			);
 		}
 
+		if ( self::VIEW_PROFIT === $view ) {
+			wp_enqueue_script(
+				'clasbpro-chart-adapter-date-fns',
+				CLASBOWPRO_URL . 'assets/vendor/chartjs-adapter-date-fns.bundle.min.js',
+				[ 'clasbpro-chart' ],
+				'3.0.0',
+				true
+			);
+			wp_enqueue_script(
+				'clasbpro-hammer',
+				CLASBOWPRO_URL . 'assets/vendor/hammer.min.js',
+				[],
+				'2.0.8',
+				true
+			);
+			wp_enqueue_script(
+				'clasbpro-chartjs-zoom',
+				CLASBOWPRO_URL . 'assets/vendor/chartjs-plugin-zoom.min.js',
+				[ 'clasbpro-chart', 'clasbpro-hammer' ],
+				'2.2.0',
+				true
+			);
+			wp_enqueue_script(
+				'clasbpro-reports-profit-chart',
+				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-profit-chart.js',
+				[ 'clasbpro-chart', 'clasbpro-chart-adapter-date-fns', 'clasbpro-chartjs-zoom' ],
+				CLASBOWPRO_VERSION,
+				true
+			);
+			wp_localize_script(
+				'clasbpro-reports-profit-chart',
+				'clasbproProfitChart',
+				self::profit_report( self::reports_year() )['chart']
+			);
+		}
+
 		if ( self::VIEW_BOOKINGS === $view ) {
 			wp_enqueue_script(
 				'clasbpro-reports-customers',
@@ -217,6 +258,8 @@ abstract class Reports {
 						self::render_bookings_view();
 					} elseif ( self::VIEW_COUPONS === $view ) {
 						self::render_coupons_view();
+					} elseif ( self::VIEW_PROFIT === $view ) {
+						self::render_profit_view();
 					} else {
 						self::render_summary_view();
 					}
@@ -266,11 +309,13 @@ abstract class Reports {
 			self::VIEW_CLASSES  => __( 'Class reports', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_BOOKINGS => __( 'Customer reports', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_COUPONS  => __( 'Coupon reports', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_PROFIT   => __( 'Profit reports', 'class-bookings-with-stripe-pro' ),
 		];
 		$leads = [
 			self::VIEW_CLASSES  => __( 'Per-class metrics and charts for the last 12 months.', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_BOOKINGS => __( 'Lifetime value, repeat bookings, and customer tenure.', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_COUPONS  => __( 'Remaining coupon uses for customers with an active coupon.', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_PROFIT   => __( 'What each class earns per date, after coach wages, and what each coach earns.', 'class-bookings-with-stripe-pro' ),
 		];
 		?>
 		<header class="clasbpro-reports-compact-header">
@@ -286,6 +331,7 @@ abstract class Reports {
 			self::VIEW_CLASSES  => __( 'Classes', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_BOOKINGS => __( 'Customers', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_COUPONS  => __( 'Coupons', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_PROFIT   => __( 'Profit', 'class-bookings-with-stripe-pro' ),
 		];
 		?>
 		<nav class="clasbpro-reports-sidebar" aria-label="<?php esc_attr_e( 'Report sections', 'class-bookings-with-stripe-pro' ); ?>">
@@ -667,7 +713,7 @@ abstract class Reports {
 	private static function reports_view(): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter UI.
 		$requested = isset( $_GET['view'] ) ? sanitize_key( (string) wp_unslash( $_GET['view'] ) ) : self::VIEW_SUMMARY;
-		$allowed   = [ self::VIEW_SUMMARY, self::VIEW_CLASSES, self::VIEW_BOOKINGS, self::VIEW_COUPONS ];
+		$allowed   = [ self::VIEW_SUMMARY, self::VIEW_CLASSES, self::VIEW_BOOKINGS, self::VIEW_COUPONS, self::VIEW_PROFIT ];
 		return in_array( $requested, $allowed, true ) ? $requested : self::VIEW_SUMMARY;
 	}
 
@@ -1316,7 +1362,7 @@ abstract class Reports {
 	 */
 	private static function reports_year(): int {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter UI.
-		$requested = isset( $_GET['clasbowi_year'] ) ? absint( (string) wp_unslash( $_GET['clasbowi_year'] ) ) : 0;
+		$requested = isset( $_GET['clasbpro_year'] ) ? absint( (string) wp_unslash( $_GET['clasbpro_year'] ) ) : ( isset( $_GET['clasbowi_year'] ) ? absint( (string) wp_unslash( $_GET['clasbowi_year'] ) ) : 0 );
 		$current   = (int) wp_date( 'Y' );
 		if ( $requested < 2000 || $requested > 2100 ) {
 			$requested = $current;
@@ -1602,7 +1648,8 @@ abstract class Reports {
 		uasort(
 			$customers,
 			static function ( array $a, array $b ): int {
-				return strcasecmp( $a['name'], $b['name'] );
+				// Fewest uses left first; ties alphabetical.
+				return [ $a['remaining'], strtolower( $a['name'] ) ] <=> [ $b['remaining'], strtolower( $b['name'] ) ];
 			}
 		);
 
@@ -1683,6 +1730,532 @@ abstract class Reports {
 				<p class="clasbpro-reports-actions">
 					<button type="button" class="button button-secondary clasbpro-reports-btn" id="clasbpro-reports-coupons-reset"><?php esc_html_e( 'Reset zoom', 'class-bookings-with-stripe-pro' ); ?></button>
 				</p>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Coach wage rates (major units): wage per class date = min( students x per_student, cap ).
+	 *
+	 * @return array{per_student: float, cap: float}
+	 */
+	private static function profit_rates(): array {
+		$opt = get_option( self::PROFIT_RATES_OPTION, [] );
+		$opt = is_array( $opt ) ? $opt : [];
+		return [
+			'per_student' => isset( $opt['per_student'] ) ? max( 0.0, (float) $opt['per_student'] ) : 15.0,
+			'cap'         => isset( $opt['cap'] ) ? max( 0.0, (float) $opt['cap'] ) : 40.0,
+		];
+	}
+
+	public static function handle_save_profit_rates(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'class-bookings-with-stripe-pro' ), 403 );
+		}
+		check_admin_referer( self::PROFIT_RATES_ACTION );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified above.
+		$per = isset( $_POST['per_student'] ) ? max( 0.0, (float) wp_unslash( $_POST['per_student'] ) ) : 15.0;
+		$cap = isset( $_POST['cap'] ) ? max( 0.0, (float) wp_unslash( $_POST['cap'] ) ) : 40.0;
+		$year = isset( $_POST['clasbpro_year'] ) ? absint( wp_unslash( $_POST['clasbpro_year'] ) ) : 0;
+		// phpcs:enable
+		update_option(
+			self::PROFIT_RATES_OPTION,
+			[
+				'per_student' => round( $per, 2 ),
+				'cap'         => round( $cap, 2 ),
+			],
+			false
+		);
+		$extra = [ 'rates_saved' => 1 ];
+		if ( $year >= 2000 ) {
+			$extra['clasbpro_year'] = $year;
+		}
+		wp_safe_redirect( self::reports_url( self::VIEW_PROFIT, $extra ) );
+		exit;
+	}
+
+	/**
+	 * Per-class-date income, coach wages and profit for one calendar year.
+	 *
+	 * Revenue: paid booking amount; a pack-redeemed booking (£0 charge) counts at pack price / pack uses.
+	 * Students: seats on paid bookings (no check-in data exists). Appointment (1:1) classes are excluded.
+	 * Wage per class date: min( students x per_student, cap ). One coach per class (first in acf_coaches).
+	 *
+	 * @return array{chart: array<string, mixed>, coaches: list<array<string, mixed>>, hasData: bool, rates: array<string, float>}
+	 */
+	private static function profit_report( int $year ): array {
+		static $cache = [];
+		if ( isset( $cache[ $year ] ) ) {
+			return $cache[ $year ];
+		}
+
+		$rates      = self::profit_rates();
+		$per_pence  = (int) round( $rates['per_student'] * 100 );
+		$cap_pence  = (int) round( $rates['cap'] * 100 );
+		$start      = sprintf( '%d-01-01', $year );
+		$end        = sprintf( '%d-12-31', $year );
+
+		$booking_ids = get_posts(
+			[
+				'post_type'      => CPT::BOOKING_PT,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin reports only.
+				'meta_query'     => [
+					'relation' => 'AND',
+					[
+						'key'   => '_clasbpro_status',
+						'value' => Bookings::STATUS_PAID,
+					],
+					[
+						'key'     => '_clasbpro_class_date',
+						'value'   => [ $start, $end ],
+						'compare' => 'BETWEEN',
+						'type'    => 'DATE',
+					],
+				],
+			]
+		);
+
+		$class_info     = [];
+		$purchase_value = [];
+		$sessions       = [];
+
+		$class_lookup = static function ( int $class_id ) use ( &$class_info ): array {
+			if ( ! isset( $class_info[ $class_id ] ) ) {
+				$is_group = ! function_exists( 'get_field' ) || 'appointments' !== (string) get_field( 'schedule_type', $class_id );
+				$coach_id = 0;
+				if ( function_exists( 'get_field' ) ) {
+					$raw      = (array) get_field( 'acf_coaches', $class_id );
+					$first    = reset( $raw );
+					$coach_id = is_object( $first ) ? (int) $first->ID : (int) $first;
+				}
+				$title = get_the_title( $class_id );
+				$class_info[ $class_id ] = [
+					'group'      => $is_group && '' !== $title,
+					'title'      => '' !== $title ? $title : sprintf( '#%d', $class_id ),
+					'coach_id'   => $coach_id,
+					'coach_name' => $coach_id > 0 && '' !== get_the_title( $coach_id )
+						? get_the_title( $coach_id )
+						: __( 'Unassigned', 'class-bookings-with-stripe-pro' ),
+				];
+			}
+			return $class_info[ $class_id ];
+		};
+
+		foreach ( $booking_ids as $booking_id ) {
+			$booking_id = (int) $booking_id;
+			if ( 'custom_payment' === (string) get_post_meta( $booking_id, '_clasbpro_type', true ) ) {
+				continue;
+			}
+			$class_id = (int) get_post_meta( $booking_id, '_clasbpro_class_id', true );
+			$date     = (string) get_post_meta( $booking_id, '_clasbpro_class_date', true );
+			if ( $class_id <= 0 || '' === $date ) {
+				continue;
+			}
+			$info = $class_lookup( $class_id );
+			if ( ! $info['group'] ) {
+				continue;
+			}
+
+			$seats     = max( 1, (int) get_post_meta( $booking_id, '_clasbpro_seats', true ) );
+			$revenue   = (int) get_post_meta( $booking_id, '_clasbpro_amount_total', true );
+			$paid      = $revenue;
+			$is_coupon = '' !== (string) get_post_meta( $booking_id, '_clasbpro_pack_promo_id', true )
+				|| (int) get_post_meta( $booking_id, '_clasbpro_coupon_purchase_id', true ) > 0;
+			if ( $revenue <= 0 ) {
+				$purchase_id = (int) get_post_meta( $booking_id, '_clasbpro_coupon_purchase_id', true );
+				if ( $purchase_id <= 0 ) {
+					$promo_id = (string) get_post_meta( $booking_id, '_clasbpro_pack_promo_id', true );
+					if ( '' !== $promo_id ) {
+						$found       = get_posts(
+							[
+								'post_type'      => CPT::PACK_PURCHASE_PT,
+								'post_status'    => 'any',
+								'posts_per_page' => 1,
+								'fields'         => 'ids',
+								'no_found_rows'  => true,
+								// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin reports only.
+								'meta_key'       => '_clasbpro_stripe_promo_id',
+								// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Admin reports only.
+								'meta_value'     => $promo_id,
+							]
+						);
+						$purchase_id = $found ? (int) $found[0] : 0;
+					}
+				}
+				if ( $purchase_id > 0 ) {
+					if ( ! isset( $purchase_value[ $purchase_id ] ) ) {
+						$uses                          = Packs::get_purchase_uses_total( $purchase_id );
+						$pack_paid                     = (int) get_post_meta( $purchase_id, '_clasbpro_amount_total', true );
+						$purchase_value[ $purchase_id ] = $uses > 0 ? (int) round( $pack_paid / $uses ) : 0;
+					}
+					$revenue = $purchase_value[ $purchase_id ];
+				}
+			}
+
+			$key = $class_id . '|' . $date;
+			if ( ! isset( $sessions[ $key ] ) ) {
+				$sessions[ $key ] = [
+					'class_id'   => $class_id,
+					'class'      => $info['title'],
+					'date'       => $date,
+					'coach_id'   => $info['coach_id'],
+					'coach_name' => $info['coach_name'],
+					'seats'      => 0,
+					'revenue'    => 0,
+					'bookings'   => [],
+				];
+			}
+			$sessions[ $key ]['seats']      += $seats;
+			$sessions[ $key ]['revenue']    += $revenue;
+			$sessions[ $key ]['bookings'][] = [
+				'name'    => trim( (string) get_post_meta( $booking_id, '_clasbpro_customer_name', true ) ),
+				'email'   => (string) get_post_meta( $booking_id, '_clasbpro_customer_email', true ),
+				'seats'   => $seats,
+				'paid'    => $paid,
+				'counted' => $revenue,
+				'coupon'  => $is_coupon,
+				'url'     => (string) get_edit_post_link( $booking_id, 'raw' ),
+			];
+		}
+
+		$by_class = [];
+		$by_coach = [];
+		foreach ( $sessions as $row ) {
+			$wage            = min( $row['seats'] * $per_pence, $cap_pence );
+			$row['wage']     = $wage;
+			$row['profit']   = $row['revenue'] - $wage;
+
+			$cid = $row['class_id'];
+			if ( ! isset( $by_class[ $cid ] ) ) {
+				$by_class[ $cid ] = [
+					'label'  => $row['class'],
+					'total'  => 0,
+					'points' => [],
+				];
+			}
+			$by_class[ $cid ]['total']   += $row['profit'];
+			$by_class[ $cid ]['points'][] = $row;
+
+			$coach = $row['coach_id'];
+			if ( ! isset( $by_coach[ $coach ] ) ) {
+				$by_coach[ $coach ] = [
+					'name'     => $row['coach_name'],
+					'sessions' => [],
+					'seats'    => 0,
+					'revenue'  => 0,
+					'wage'     => 0,
+					'profit'   => 0,
+				];
+			}
+			$by_coach[ $coach ]['sessions'][] = $row;
+			$by_coach[ $coach ]['seats']     += $row['seats'];
+			$by_coach[ $coach ]['revenue']   += $row['revenue'];
+			$by_coach[ $coach ]['wage']      += $wage;
+			$by_coach[ $coach ]['profit']    += $row['profit'];
+		}
+
+		uasort(
+			$by_class,
+			static function ( array $a, array $b ): int {
+				return $b['total'] <=> $a['total'];
+			}
+		);
+		uasort(
+			$by_coach,
+			static function ( array $a, array $b ): int {
+				return $b['profit'] <=> $a['profit'];
+			}
+		);
+
+		$datasets = [];
+		$index    = 0;
+		$total_c  = count( $by_class );
+		$y_min    = 0.0;
+		$y_max    = 0.0;
+		$x_min    = $end;
+		foreach ( $by_class as $class ) {
+			usort(
+				$class['points'],
+				static function ( array $a, array $b ): int {
+					return strcmp( $a['date'], $b['date'] );
+				}
+			);
+			$points = [];
+			foreach ( $class['points'] as $pt ) {
+				$points[] = [
+					'x'       => $pt['date'],
+					'revenue' => $pt['revenue'] / 100,
+					'wage'    => $pt['wage'] / 100,
+					'profit'  => $pt['profit'] / 100,
+					'seats'   => $pt['seats'],
+				];
+				$y_max = max( $y_max, $pt['revenue'] / 100 );
+				$y_min = min( $y_min, $pt['profit'] / 100 );
+			}
+			$datasets[] = [
+				'label'       => $class['label'],
+				'totalLabel'  => Helpers::format_stripe_amount( (int) $class['total'] ),
+				'data'        => $points,
+				'borderColor' => self::chart_line_color( $index, $total_c ),
+			];
+			++$index;
+		}
+
+		$report = [
+			'hasData' => ! empty( $by_class ),
+			'rates'   => $rates,
+			'coaches' => array_values( $by_coach ),
+			'chart'   => [
+				'hasData'  => ! empty( $by_class ),
+				'year'     => $year,
+				'xMin'     => $start,
+				'xMax'     => $end,
+				'yMin'     => floor( $y_min ),
+				'yMax'     => max( 15.0, ceil( $y_max * 1.1 ) ),
+				'datasets' => $datasets,
+				'i18n'     => [
+					'pounds'    => __( 'Pounds (£) per class date', 'class-bookings-with-stripe-pro' ),
+					'dateAxis'  => __( 'Date', 'class-bookings-with-stripe-pro' ),
+					'customers' => __( 'Classes', 'class-bookings-with-stripe-pro' ),
+					'all'       => __( 'All', 'class-bookings-with-stripe-pro' ),
+					'none'      => __( 'None', 'class-bookings-with-stripe-pro' ),
+					'only'      => __( 'only', 'class-bookings-with-stripe-pro' ),
+					'students'  => __( 'Students', 'class-bookings-with-stripe-pro' ),
+					'revenue'   => __( 'Revenue', 'class-bookings-with-stripe-pro' ),
+					'wage'      => __( 'Coach wage', 'class-bookings-with-stripe-pro' ),
+					'profit'    => __( 'Profit', 'class-bookings-with-stripe-pro' ),
+				],
+			],
+		];
+		$cache[ $year ] = $report;
+		return $report;
+	}
+
+	private static function render_profit_view(): void {
+		$year        = self::reports_year();
+		$report      = self::profit_report( $year );
+		$rates       = $report['rates'];
+		$current     = (int) wp_date( 'Y' );
+		$year_min    = max( 2018, $current - 12 );
+		$year_max    = $current + 1;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flag only.
+		$rates_saved = isset( $_GET['rates_saved'] );
+		$money       = static function ( int $pence ): string {
+			return Helpers::format_stripe_amount( $pence );
+		};
+		?>
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-profit-heading">
+			<div class="clasbpro-reports-panel__head clasbpro-reports-panel__head--split">
+				<div class="clasbpro-reports-panel__head-main">
+					<h2 id="clasbpro-reports-profit-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'Class income by date', 'class-bookings-with-stripe-pro' ); ?></h2>
+					<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'One line per class; each point is one class date. Coupon-pack bookings count at pack price ÷ uses. Students are paid seats (no check-in data). Group classes only. Hold Ctrl and scroll (or pinch) to zoom the dates; click-drag to pan; double-click to reset.', 'class-bookings-with-stripe-pro' ); ?></p>
+				</div>
+				<form class="clasbpro-reports-year-form" method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+					<input type="hidden" name="post_type" value="<?php echo esc_attr( CPT::CLASS_PT ); ?>" />
+					<input type="hidden" name="page" value="clasbpro-reports" />
+					<input type="hidden" name="view" value="profit" />
+					<label class="clasbpro-reports-year-form__label" for="clasbpro-profit-year"><?php esc_html_e( 'Year', 'class-bookings-with-stripe-pro' ); ?></label>
+					<select class="clasbpro-reports-year-form__select" id="clasbpro-profit-year" name="clasbpro_year" onchange="this.form.submit()">
+						<?php for ( $y = $year_min; $y <= $year_max; $y++ ) : ?>
+							<option value="<?php echo esc_attr( (string) $y ); ?>"<?php selected( $year, $y ); ?>><?php echo esc_html( (string) $y ); ?></option>
+						<?php endfor; ?>
+					</select>
+				</form>
+			</div>
+
+			<?php if ( $rates_saved ) : ?>
+				<div class="notice notice-success inline"><p><?php esc_html_e( 'Coach wage rates saved.', 'class-bookings-with-stripe-pro' ); ?></p></div>
+			<?php endif; ?>
+
+			<details class="clasbpro-profit-rates">
+				<summary><?php esc_html_e( 'Coach wage rules', 'class-bookings-with-stripe-pro' ); ?>
+					<span class="clasbpro-profit-rates__now">
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: 1: per-student pay, 2: cap */
+								__( '%1$s per student, max %2$s per class', 'class-bookings-with-stripe-pro' ),
+								Helpers::format_price( $rates['per_student'] ),
+								Helpers::format_price( $rates['cap'] )
+							)
+						);
+						?>
+					</span>
+				</summary>
+				<form class="clasbpro-profit-rates__form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="<?php echo esc_attr( self::PROFIT_RATES_ACTION ); ?>" />
+					<input type="hidden" name="clasbpro_year" value="<?php echo esc_attr( (string) $year ); ?>" />
+					<?php wp_nonce_field( self::PROFIT_RATES_ACTION ); ?>
+					<label>
+						<span><?php esc_html_e( 'Pay per student (£)', 'class-bookings-with-stripe-pro' ); ?></span>
+						<input type="number" step="0.01" min="0" name="per_student" value="<?php echo esc_attr( (string) $rates['per_student'] ); ?>" />
+					</label>
+					<label>
+						<span><?php esc_html_e( 'Maximum per class (£)', 'class-bookings-with-stripe-pro' ); ?></span>
+						<input type="number" step="0.01" min="0" name="cap" value="<?php echo esc_attr( (string) $rates['cap'] ); ?>" />
+					</label>
+					<button type="submit" class="button button-primary"><?php esc_html_e( 'Save rates', 'class-bookings-with-stripe-pro' ); ?></button>
+					<p class="description"><?php esc_html_e( 'Wage per class date = students × pay per student, capped at the maximum. Applies to every date, past and future.', 'class-bookings-with-stripe-pro' ); ?></p>
+				</form>
+			</details>
+
+			<?php if ( empty( $report['hasData'] ) ) : ?>
+				<div class="clasbpro-reports-empty">
+					<p>
+						<?php
+						printf(
+							/* translators: %d: calendar year */
+							esc_html__( 'No paid group-class bookings with class dates in %d.', 'class-bookings-with-stripe-pro' ),
+							(int) $year
+						);
+						?>
+					</p>
+				</div>
+			<?php else : ?>
+				<p class="clasbpro-profit-toggle">
+					<label>
+						<input type="checkbox" id="clasbpro-profit-wages" checked />
+						<?php esc_html_e( 'Subtract coach wages (show profit; untick for revenue)', 'class-bookings-with-stripe-pro' ); ?>
+					</label>
+				</p>
+				<div class="clasbpro-reports-coupons-layout">
+					<div class="clasbpro-reports-chartjs" role="img" aria-label="<?php esc_attr_e( 'Income or profit per class date, one line per class', 'class-bookings-with-stripe-pro' ); ?>">
+						<canvas id="clasbpro-reports-profit-chart"></canvas>
+					</div>
+					<aside class="clasbpro-reports-coupon-toggles" id="clasbpro-reports-profit-toggles" aria-label="<?php esc_attr_e( 'Show or hide classes', 'class-bookings-with-stripe-pro' ); ?>"></aside>
+				</div>
+				<p class="clasbpro-reports-actions">
+					<button type="button" class="button button-secondary clasbpro-reports-btn" id="clasbpro-reports-profit-reset"><?php esc_html_e( 'Reset zoom', 'class-bookings-with-stripe-pro' ); ?></button>
+				</p>
+			<?php endif; ?>
+		</section>
+
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-coaches-heading">
+			<div class="clasbpro-reports-panel__head">
+				<h2 id="clasbpro-reports-coaches-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'Coach earnings', 'class-bookings-with-stripe-pro' ); ?></h2>
+				<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'Click a coach to see every class date: students, income, wage and profit. Always shows wages, whatever the chart toggle says.', 'class-bookings-with-stripe-pro' ); ?></p>
+			</div>
+			<?php if ( empty( $report['coaches'] ) ) : ?>
+				<div class="clasbpro-reports-empty"><p><?php esc_html_e( 'No data for this year.', 'class-bookings-with-stripe-pro' ); ?></p></div>
+			<?php else : ?>
+				<div class="clasbpro-profit-coaches">
+					<div class="clasbpro-profit-row clasbpro-profit-row--head" aria-hidden="true">
+						<span><?php esc_html_e( 'Coach', 'class-bookings-with-stripe-pro' ); ?></span>
+						<span><?php esc_html_e( 'Classes', 'class-bookings-with-stripe-pro' ); ?></span>
+						<span><?php esc_html_e( 'Students', 'class-bookings-with-stripe-pro' ); ?></span>
+						<span><?php esc_html_e( 'Income', 'class-bookings-with-stripe-pro' ); ?></span>
+						<span><?php esc_html_e( 'Wages', 'class-bookings-with-stripe-pro' ); ?></span>
+						<span><?php esc_html_e( 'Profit', 'class-bookings-with-stripe-pro' ); ?></span>
+					</div>
+					<?php
+					$tot = [ 'n' => 0, 'seats' => 0, 'revenue' => 0, 'wage' => 0, 'profit' => 0 ];
+					foreach ( $report['coaches'] as $coach ) :
+						$tot['n']      += count( $coach['sessions'] );
+						$tot['seats']  += $coach['seats'];
+						$tot['revenue'] += $coach['revenue'];
+						$tot['wage']   += $coach['wage'];
+						$tot['profit'] += $coach['profit'];
+						$sessions = $coach['sessions'];
+						usort(
+							$sessions,
+							static function ( array $a, array $b ): int {
+								return strcmp( $b['date'], $a['date'] );
+							}
+						);
+						?>
+						<details class="clasbpro-profit-coach">
+							<summary class="clasbpro-profit-row">
+								<span class="clasbpro-profit-row__name"><?php echo esc_html( $coach['name'] ); ?></span>
+								<span><?php echo esc_html( (string) count( $coach['sessions'] ) ); ?></span>
+								<span><?php echo esc_html( (string) $coach['seats'] ); ?></span>
+								<span><?php echo esc_html( $money( (int) $coach['revenue'] ) ); ?></span>
+								<span><?php echo esc_html( $money( (int) $coach['wage'] ) ); ?></span>
+								<span class="clasbpro-profit-row__profit"><?php echo esc_html( $money( (int) $coach['profit'] ) ); ?></span>
+							</summary>
+							<div class="clasbpro-reports-table-scroll">
+								<table class="widefat striped clasbpro-reports-table">
+									<thead>
+										<tr>
+											<th><?php esc_html_e( 'Date', 'class-bookings-with-stripe-pro' ); ?></th>
+											<th><?php esc_html_e( 'Class', 'class-bookings-with-stripe-pro' ); ?></th>
+											<th><?php esc_html_e( 'Students (seats)', 'class-bookings-with-stripe-pro' ); ?></th>
+											<th><?php esc_html_e( 'Income', 'class-bookings-with-stripe-pro' ); ?></th>
+											<th><?php esc_html_e( 'Wage', 'class-bookings-with-stripe-pro' ); ?></th>
+											<th><?php esc_html_e( 'Profit', 'class-bookings-with-stripe-pro' ); ?></th>
+										</tr>
+									</thead>
+									<tbody>
+										<?php foreach ( $sessions as $row ) : ?>
+											<tr class="clasbpro-profit-session" tabindex="0" role="button" aria-expanded="false" title="<?php esc_attr_e( 'Show customers', 'class-bookings-with-stripe-pro' ); ?>">
+												<td><span class="clasbpro-profit-session__caret" aria-hidden="true">▸</span> <?php echo esc_html( Helpers::format_date( $row['date'] ) ); ?></td>
+												<td><?php echo esc_html( $row['class'] ); ?></td>
+												<td><?php echo esc_html( (string) $row['seats'] ); ?></td>
+												<td><?php echo esc_html( $money( (int) $row['revenue'] ) ); ?></td>
+												<td><?php echo esc_html( $money( (int) $row['wage'] ) ); ?></td>
+												<td><?php echo esc_html( $money( (int) $row['profit'] ) ); ?></td>
+											</tr>
+											<tr class="clasbpro-profit-detail" hidden>
+												<td colspan="6">
+													<table class="clasbpro-profit-customers">
+														<thead>
+															<tr>
+																<th><?php esc_html_e( 'Customer', 'class-bookings-with-stripe-pro' ); ?></th>
+																<th><?php esc_html_e( 'Seats', 'class-bookings-with-stripe-pro' ); ?></th>
+																<th><?php esc_html_e( 'Paid', 'class-bookings-with-stripe-pro' ); ?></th>
+																<th><?php esc_html_e( 'Payment', 'class-bookings-with-stripe-pro' ); ?></th>
+																<th><?php esc_html_e( 'Counted as income', 'class-bookings-with-stripe-pro' ); ?></th>
+															</tr>
+														</thead>
+														<tbody>
+															<?php foreach ( $row['bookings'] as $b ) : ?>
+																<tr>
+																	<td>
+																		<?php
+																		$who = '' !== $b['name'] ? $b['name'] : $b['email'];
+																		if ( '' !== $b['url'] ) {
+																			printf( '<a href="%s">%s</a>', esc_url( $b['url'] ), esc_html( $who ) );
+																		} else {
+																			echo esc_html( $who );
+																		}
+																		if ( '' !== $b['name'] && '' !== $b['email'] ) {
+																			echo ' <span class="clasbpro-profit-customers__email">' . esc_html( $b['email'] ) . '</span>';
+																		}
+																		?>
+																	</td>
+																	<td><?php echo esc_html( (string) $b['seats'] ); ?></td>
+																	<td><?php echo esc_html( $money( (int) $b['paid'] ) ); ?></td>
+																	<td>
+																		<span class="clasbpro-profit-pill<?php echo $b['coupon'] ? ' clasbpro-profit-pill--coupon' : ''; ?>">
+																			<?php echo $b['coupon'] ? esc_html__( 'Coupon', 'class-bookings-with-stripe-pro' ) : esc_html__( 'Card', 'class-bookings-with-stripe-pro' ); ?>
+																		</span>
+																	</td>
+																	<td><?php echo esc_html( $money( (int) $b['counted'] ) ); ?></td>
+																</tr>
+															<?php endforeach; ?>
+														</tbody>
+													</table>
+												</td>
+											</tr>
+										<?php endforeach; ?>
+									</tbody>
+								</table>
+							</div>
+						</details>
+					<?php endforeach; ?>
+					<div class="clasbpro-profit-row clasbpro-profit-row--total">
+						<span><?php esc_html_e( 'Total', 'class-bookings-with-stripe-pro' ); ?></span>
+						<span><?php echo esc_html( (string) $tot['n'] ); ?></span>
+						<span><?php echo esc_html( (string) $tot['seats'] ); ?></span>
+						<span><?php echo esc_html( $money( $tot['revenue'] ) ); ?></span>
+						<span><?php echo esc_html( $money( $tot['wage'] ) ); ?></span>
+						<span class="clasbpro-profit-row__profit"><?php echo esc_html( $money( $tot['profit'] ) ); ?></span>
+					</div>
+				</div>
 			<?php endif; ?>
 		</section>
 		<?php
