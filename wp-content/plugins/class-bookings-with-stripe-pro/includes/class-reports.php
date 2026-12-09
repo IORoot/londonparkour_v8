@@ -14,6 +14,7 @@ abstract class Reports {
 	private const VIEW_SUMMARY  = 'summary';
 	private const VIEW_CLASSES  = 'classes';
 	private const VIEW_BOOKINGS = 'bookings';
+	private const VIEW_COUPONS  = 'coupons';
 	private const CACHE_KEY     = 'clasbpro_reports_paid_bookings_v1';
 	private const CACHE_TTL     = 600;
 	private const CHART_MONTHS  = 12;
@@ -143,6 +144,42 @@ abstract class Reports {
 			);
 		}
 
+		if ( self::VIEW_COUPONS === $view ) {
+			wp_enqueue_script(
+				'clasbpro-chart-adapter-date-fns',
+				CLASBOWPRO_URL . 'assets/vendor/chartjs-adapter-date-fns.bundle.min.js',
+				[ 'clasbpro-chart' ],
+				'3.0.0',
+				true
+			);
+			wp_enqueue_script(
+				'clasbpro-hammer',
+				CLASBOWPRO_URL . 'assets/vendor/hammer.min.js',
+				[],
+				'2.0.8',
+				true
+			);
+			wp_enqueue_script(
+				'clasbpro-chartjs-zoom',
+				CLASBOWPRO_URL . 'assets/vendor/chartjs-plugin-zoom.min.js',
+				[ 'clasbpro-chart', 'clasbpro-hammer' ],
+				'2.2.0',
+				true
+			);
+			wp_enqueue_script(
+				'clasbpro-reports-coupons-chart',
+				CLASBOWPRO_URL . 'assets/cbfs-booking-reports-coupons-chart.js',
+				[ 'clasbpro-chart', 'clasbpro-chart-adapter-date-fns', 'clasbpro-chartjs-zoom' ],
+				CLASBOWPRO_VERSION,
+				true
+			);
+			wp_localize_script(
+				'clasbpro-reports-coupons-chart',
+				'clasbproCouponsChart',
+				self::coupon_uses_chart_data()
+			);
+		}
+
 		if ( self::VIEW_BOOKINGS === $view ) {
 			wp_enqueue_script(
 				'clasbpro-reports-customers',
@@ -178,6 +215,8 @@ abstract class Reports {
 						self::render_classes_view();
 					} elseif ( self::VIEW_BOOKINGS === $view ) {
 						self::render_bookings_view();
+					} elseif ( self::VIEW_COUPONS === $view ) {
+						self::render_coupons_view();
 					} else {
 						self::render_summary_view();
 					}
@@ -226,10 +265,12 @@ abstract class Reports {
 		$titles = [
 			self::VIEW_CLASSES  => __( 'Class reports', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_BOOKINGS => __( 'Customer reports', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_COUPONS  => __( 'Coupon reports', 'class-bookings-with-stripe-pro' ),
 		];
 		$leads = [
 			self::VIEW_CLASSES  => __( 'Per-class metrics and charts for the last 12 months.', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_BOOKINGS => __( 'Lifetime value, repeat bookings, and customer tenure.', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_COUPONS  => __( 'Remaining coupon uses for customers with an active coupon.', 'class-bookings-with-stripe-pro' ),
 		];
 		?>
 		<header class="clasbpro-reports-compact-header">
@@ -244,6 +285,7 @@ abstract class Reports {
 			self::VIEW_SUMMARY  => __( 'Summary', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_CLASSES  => __( 'Classes', 'class-bookings-with-stripe-pro' ),
 			self::VIEW_BOOKINGS => __( 'Customers', 'class-bookings-with-stripe-pro' ),
+			self::VIEW_COUPONS  => __( 'Coupons', 'class-bookings-with-stripe-pro' ),
 		];
 		?>
 		<nav class="clasbpro-reports-sidebar" aria-label="<?php esc_attr_e( 'Report sections', 'class-bookings-with-stripe-pro' ); ?>">
@@ -625,7 +667,7 @@ abstract class Reports {
 	private static function reports_view(): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter UI.
 		$requested = isset( $_GET['view'] ) ? sanitize_key( (string) wp_unslash( $_GET['view'] ) ) : self::VIEW_SUMMARY;
-		$allowed   = [ self::VIEW_SUMMARY, self::VIEW_CLASSES, self::VIEW_BOOKINGS ];
+		$allowed   = [ self::VIEW_SUMMARY, self::VIEW_CLASSES, self::VIEW_BOOKINGS, self::VIEW_COUPONS ];
 		return in_array( $requested, $allowed, true ) ? $requested : self::VIEW_SUMMARY;
 	}
 
@@ -1442,4 +1484,208 @@ abstract class Reports {
 		self::$yearly_chart_cache[ $year ] = $payload;
 		return $payload;
 	}
+	/**
+	 * Chart payload: one stepped line per customer with an active coupon (paid pack purchase, uses left, not expired).
+	 * Y = remaining uses (sum across that customer's active purchases); a use drops the line on the day it was booked.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function coupon_uses_chart_data(): array {
+		$today = wp_date( 'Y-m-d' );
+		$now   = time();
+		$i18n  = [
+			'usesRemaining' => __( 'Coupon uses remaining', 'class-bookings-with-stripe-pro' ),
+			'dateAxis'      => __( 'Date', 'class-bookings-with-stripe-pro' ),
+			'all'           => __( 'All', 'class-bookings-with-stripe-pro' ),
+			'none'          => __( 'None', 'class-bookings-with-stripe-pro' ),
+			'only'          => __( 'only', 'class-bookings-with-stripe-pro' ),
+			'left'          => __( 'uses left', 'class-bookings-with-stripe-pro' ),
+			'customers'     => __( 'Customers', 'class-bookings-with-stripe-pro' ),
+		];
+
+		$purchase_ids = get_posts(
+			[
+				'post_type'      => CPT::PACK_PURCHASE_PT,
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin reports only.
+				'meta_query'     => [
+					[
+						'key'   => '_clasbpro_status',
+						'value' => Packs::STATUS_PAID,
+					],
+				],
+			]
+		);
+
+		/** @var array<string, array{name: string, remaining: int, events: list<array{0: string, 1: int, 2: int, 3: string}>}> $customers */
+		$customers = [];
+		foreach ( $purchase_ids as $purchase_id ) {
+			$purchase_id = (int) $purchase_id;
+			$total       = Packs::get_purchase_uses_total( $purchase_id );
+			$consumed    = Packs::count_consumed_uses( $purchase_id );
+			$expires_at  = (int) get_post_meta( $purchase_id, '_clasbpro_pack_expires_at', true );
+			if ( $total - $consumed <= 0 || ( $expires_at > 0 && $expires_at <= $now ) ) {
+				continue;
+			}
+
+			$email = strtolower( trim( (string) get_post_meta( $purchase_id, '_clasbpro_customer_email', true ) ) );
+			$name  = trim( (string) get_post_meta( $purchase_id, '_clasbpro_customer_name', true ) );
+			$key   = '' !== $email ? $email : 'purchase-' . $purchase_id;
+			if ( ! isset( $customers[ $key ] ) ) {
+				$customers[ $key ] = [
+					'name'      => '' !== $name ? $name : ( '' !== $email ? $email : $key ),
+					'remaining' => 0,
+					'events'    => [],
+				];
+			}
+			$customers[ $key ]['remaining'] += $total - $consumed;
+
+			$created = (string) get_post_meta( $purchase_id, '_clasbpro_created_gmt', true );
+			if ( '' === $created ) {
+				$created = (string) get_post_field( 'post_date_gmt', $purchase_id );
+			}
+			$bought = $created ? wp_date( 'Y-m-d', strtotime( $created . ' UTC' ) ) : $today;
+			// Order 0 = purchase (+uses), 1 = use (-1) so a same-day buy-and-use never dips below the real balance.
+			$customers[ $key ]['events'][] = [ $bought, 0, $total, get_the_title( (int) get_post_meta( $purchase_id, '_clasbpro_pack_id', true ) ) ];
+
+			$promo_id = (string) get_post_meta( $purchase_id, '_clasbpro_stripe_promo_id', true );
+			if ( '' === $promo_id ) {
+				continue;
+			}
+			$booking_ids = get_posts(
+				[
+					'post_type'      => CPT::BOOKING_PT,
+					'post_status'    => 'any',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin reports only.
+					'meta_query'     => [
+						'relation' => 'AND',
+						[
+							'key'   => '_clasbpro_pack_promo_id',
+							'value' => $promo_id,
+						],
+						[
+							'key'     => '_clasbpro_status',
+							'value'   => [ Bookings::STATUS_PAID, Bookings::STATUS_REFUNDED ],
+							'compare' => 'IN',
+						],
+					],
+				]
+			);
+			foreach ( $booking_ids as $booking_id ) {
+				$booking_id = (int) $booking_id;
+				$made       = (string) get_post_meta( $booking_id, '_clasbpro_created_gmt', true );
+				if ( '' === $made ) {
+					$made = (string) get_post_field( 'post_date_gmt', $booking_id );
+				}
+				$used_on  = $made ? wp_date( 'Y-m-d', strtotime( $made . ' UTC' ) ) : $today;
+				$class_id = (int) get_post_meta( $booking_id, '_clasbpro_class_id', true );
+				$class_on = (string) get_post_meta( $booking_id, '_clasbpro_class_date', true );
+				$detail   = trim( get_the_title( $class_id ) . ( '' !== $class_on ? ' · ' . $class_on : '' ), ' ·' );
+				$customers[ $key ]['events'][] = [ $used_on, 1, -1, $detail ];
+			}
+		}
+
+		if ( empty( $customers ) ) {
+			return [
+				'hasData'  => false,
+				'datasets' => [],
+				'i18n'     => $i18n,
+			];
+		}
+
+		uasort(
+			$customers,
+			static function ( array $a, array $b ): int {
+				return strcasecmp( $a['name'], $b['name'] );
+			}
+		);
+
+		$total_c  = count( $customers );
+		$datasets = [];
+		$index    = 0;
+		$x_min    = $today;
+		$y_max    = 0;
+		foreach ( $customers as $customer ) {
+			usort(
+				$customer['events'],
+				static function ( array $a, array $b ): int {
+					return [ $a[0], $a[1] ] <=> [ $b[0], $b[1] ];
+				}
+			);
+			$level  = 0;
+			$points = [];
+			foreach ( $customer['events'] as $event ) {
+				$level   += $event[2];
+				$points[] = [
+					'x'      => $event[0],
+					'y'      => max( 0, $level ),
+					'detail' => $event[3],
+					'kind'   => 0 === $event[1] ? 'purchase' : 'use',
+				];
+				$y_max    = max( $y_max, $level );
+				if ( $event[0] < $x_min ) {
+					$x_min = $event[0];
+				}
+			}
+			$last = end( $points );
+			if ( $last && $last['x'] < $today ) {
+				$points[] = [
+					'x'      => $today,
+					'y'      => $last['y'],
+					'detail' => '',
+					'kind'   => 'today',
+				];
+			}
+			$datasets[] = [
+				'label'       => $customer['name'],
+				'remaining'   => $customer['remaining'],
+				'data'        => $points,
+				'borderColor' => self::chart_line_color( $index, $total_c ),
+			];
+			++$index;
+		}
+
+		return [
+			'hasData'  => true,
+			'xMin'     => $x_min,
+			'xMax'     => $today,
+			'yMax'     => $y_max,
+			'datasets' => $datasets,
+			'i18n'     => $i18n,
+		];
+	}
+
+	private static function render_coupons_view(): void {
+		$chart = self::coupon_uses_chart_data();
+		?>
+		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-coupons-heading">
+			<div class="clasbpro-reports-panel__head">
+				<h2 id="clasbpro-reports-coupons-heading" class="clasbpro-reports-panel__title"><?php esc_html_e( 'Remaining coupon uses by customer', 'class-bookings-with-stripe-pro' ); ?></h2>
+				<p class="clasbpro-reports-panel__desc"><?php esc_html_e( 'One line per customer with an active coupon (paid, uses left, not expired). Each line steps down on the day a use was booked. Use the list to show or hide customers. Hold Ctrl and scroll (or pinch) to zoom the dates; click-drag to pan. Double-click the chart to reset zoom.', 'class-bookings-with-stripe-pro' ); ?></p>
+			</div>
+			<?php if ( empty( $chart['hasData'] ) ) : ?>
+				<div class="clasbpro-reports-empty">
+					<p><?php esc_html_e( 'No customers have an active coupon with uses remaining.', 'class-bookings-with-stripe-pro' ); ?></p>
+				</div>
+			<?php else : ?>
+				<div class="clasbpro-reports-coupons-layout">
+					<div class="clasbpro-reports-chartjs" role="img" aria-label="<?php esc_attr_e( 'Remaining coupon uses over time, one line per customer', 'class-bookings-with-stripe-pro' ); ?>">
+						<canvas id="clasbpro-reports-coupons-chart"></canvas>
+					</div>
+					<aside class="clasbpro-reports-coupon-toggles" id="clasbpro-reports-coupon-toggles" aria-label="<?php esc_attr_e( 'Show or hide customers', 'class-bookings-with-stripe-pro' ); ?>"></aside>
+				</div>
+				<p class="clasbpro-reports-actions">
+					<button type="button" class="button button-secondary clasbpro-reports-btn" id="clasbpro-reports-coupons-reset"><?php esc_html_e( 'Reset zoom', 'class-bookings-with-stripe-pro' ); ?></button>
+				</p>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
 }

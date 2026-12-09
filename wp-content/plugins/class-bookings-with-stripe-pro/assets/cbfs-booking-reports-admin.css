@@ -752,3 +752,198 @@ body.clasbpro-reports .clasbpro-reports-customers-view-link:hover {
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Coupons tab: chart + customer toggles side by side */
+body.clasbpro-reports .clasbpro-reports-coupons-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 300px;
+	gap: 16px;
+	align-items: start;
+	margin: 20px 24px 0;
+}
+
+body.clasbpro-reports .clasbpro-reports-coupons-layout .clasbpro-reports-chartjs {
+	margin: 0;
+}
+
+body.clasbpro-reports .clasbpro-reports-coupon-toggles {
+	display: flex;
+	flex-direction: column;
+	height: 420px;
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	background: #fff;
+	overflow: hidden;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 12px 14px;
+	border-bottom: 1px solid #e2e8f0;
+	background: #f8fafc;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: #0f172a;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__total {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: #e2e8f0;
+	color: #475569;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__bar {
+	display: inline-flex;
+	border: 1px solid #cbd5e1;
+	border-radius: 8px;
+	overflow: hidden;
+	background: #fff;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__btn {
+	padding: 4px 12px;
+	border: 0;
+	background: transparent;
+	color: #334155;
+	font-size: 12px;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__btn + .clasbpro-coupon-toggles__btn {
+	border-left: 1px solid #cbd5e1;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__btn:hover {
+	background: #f1f5f9;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__list {
+	flex: 1;
+	margin: 0;
+	padding: 6px;
+	overflow-y: auto;
+	list-style: none;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 0 8px 0 0;
+	border-radius: 8px;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__item:hover {
+	background: #f1f5f9;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__label {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 8px 0 8px 10px;
+	cursor: pointer;
+}
+
+/* Visually hidden native checkbox; the swatch is the control. */
+body.clasbpro-reports .clasbpro-coupon-toggles__cb {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	border: 0;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__swatch {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--lp-swatch);
+	border-radius: 5px;
+	background: var(--lp-swatch);
+	transition: background-color 0.12s ease;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__cb:focus-visible + .clasbpro-coupon-toggles__swatch {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__item.is-off .clasbpro-coupon-toggles__swatch {
+	background: transparent;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__item.is-off .clasbpro-coupon-toggles__name,
+body.clasbpro-reports .clasbpro-coupon-toggles__item.is-off .clasbpro-coupon-toggles__count {
+	color: #94a3b8;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__name {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: #0f172a;
+	font-size: 13px;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__count {
+	flex: none;
+	min-width: 22px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: #f1f5f9;
+	color: #475569;
+	font-size: 12px;
+	font-weight: 600;
+	text-align: center;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__only {
+	flex: none;
+	padding: 2px 4px;
+	border: 0;
+	background: transparent;
+	color: #2271b1;
+	font-size: 12px;
+	cursor: pointer;
+	opacity: 0;
+}
+
+body.clasbpro-reports .clasbpro-coupon-toggles__item:hover .clasbpro-coupon-toggles__only,
+body.clasbpro-reports .clasbpro-coupon-toggles__only:focus-visible {
+	opacity: 1;
+}
+
+@media (max-width: 1100px) {
+	body.clasbpro-reports .clasbpro-reports-coupons-layout {
+		grid-template-columns: minmax(0, 1fr);
+		margin-left: 16px;
+		margin-right: 16px;
+	}
+
+	body.clasbpro-reports .clasbpro-reports-coupon-toggles {
+		height: auto;
+		max-height: 320px;
+	}
+}

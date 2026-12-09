@@ -1,0 +1,211 @@
+/**
+ * Class Bookings with Stripe — Reports: remaining coupon uses per customer (Chart.js stepped lines + X-only zoom).
+ *
+ * Expects window.clasbproCouponsChart from wp_localize_script.
+ */
+(function () {
+	'use strict';
+
+	var cfg = window.clasbproCouponsChart;
+	var DAY = 24 * 60 * 60 * 1000;
+
+	function init() {
+		if ( ! cfg || ! cfg.hasData || typeof Chart === 'undefined' ) {
+			return;
+		}
+		var canvas = document.getElementById( 'clasbpro-reports-coupons-chart' );
+		var ctx = canvas && canvas.getContext( '2d' );
+		if ( ! ctx ) {
+			return;
+		}
+
+		var datasets = cfg.datasets.map( function ( ds ) {
+			return {
+				label: ds.label,
+				data: ds.data,
+				borderColor: ds.borderColor,
+				backgroundColor: ds.borderColor,
+				stepped: 'after',
+				fill: false,
+				pointRadius: 3,
+				pointHitRadius: 8,
+				pointHoverRadius: 5,
+				borderWidth: 2,
+			};
+		} );
+
+		var xMin = new Date( cfg.xMin + 'T00:00:00' ).getTime();
+		var xMax = new Date( cfg.xMax + 'T00:00:00' ).getTime();
+		if ( xMax - xMin < 14 * DAY ) {
+			xMin = xMax - 14 * DAY;
+		}
+		// A little breathing room either side so the first/last points are not on the frame.
+		var padMin = xMin - 2 * DAY;
+		var padMax = xMax + 2 * DAY;
+		var yTop = Math.max( 2, Math.ceil( cfg.yMax * 1.1 ) );
+
+		var chart = new Chart( ctx, {
+			type: 'line',
+			data: { datasets: datasets },
+			options: {
+				responsive: true,
+				maintainAspectRatio: false,
+				interaction: { mode: 'nearest', axis: 'x', intersect: false },
+				plugins: {
+					legend: { display: false },
+					tooltip: {
+						callbacks: {
+							label: function ( c ) {
+								var raw = c.raw || {};
+								var text = c.dataset.label + ': ' + c.parsed.y;
+								if ( raw.kind === 'purchase' ) {
+									text += ' (bought' + ( raw.detail ? ' ' + raw.detail : '' ) + ')';
+								} else if ( raw.kind === 'use' && raw.detail ) {
+									text += ' (used: ' + raw.detail + ')';
+								}
+								return text;
+							},
+						},
+					},
+					zoom: {
+						pan: { enabled: true, mode: 'x' },
+						zoom: {
+							wheel: { enabled: true, speed: 0.03, modifierKey: 'ctrl' },
+							pinch: { enabled: true },
+							mode: 'x',
+						},
+						limits: {
+							x: { min: padMin, max: padMax, minRange: 14 * DAY },
+							y: { min: 0, max: yTop, minRange: yTop },
+						},
+					},
+				},
+				scales: {
+					x: {
+						type: 'time',
+						min: padMin,
+						max: padMax,
+						time: { displayFormats: { day: 'd MMM', week: 'd MMM', month: "MMM ''yy" } },
+						title: { display: true, text: cfg.i18n.dateAxis },
+					},
+					y: {
+						min: 0,
+						max: yTop,
+						title: { display: true, text: cfg.i18n.usesRemaining },
+						ticks: {
+							callback: function ( v ) {
+								var n = Number( v );
+								return Math.abs( n - Math.round( n ) ) > 1e-6 ? null : Math.round( n );
+							},
+						},
+					},
+				},
+			},
+		} );
+
+		buildToggles( chart );
+
+		function reset() {
+			if ( typeof chart.resetZoom === 'function' ) {
+				chart.resetZoom();
+			}
+		}
+		var resetBtn = document.getElementById( 'clasbpro-reports-coupons-reset' );
+		if ( resetBtn ) {
+			resetBtn.addEventListener( 'click', reset );
+		}
+		canvas.addEventListener( 'dblclick', reset );
+	}
+
+	function buildToggles( chart ) {
+		var box = document.getElementById( 'clasbpro-reports-coupon-toggles' );
+		if ( ! box ) {
+			return;
+		}
+		var i18n = cfg.i18n;
+		var items = [];
+
+		function el( tag, cls, text ) {
+			var n = document.createElement( tag );
+			if ( cls ) {
+				n.className = cls;
+			}
+			if ( text ) {
+				n.textContent = text;
+			}
+			return n;
+		}
+
+		function sync() {
+			items.forEach( function ( it, i ) {
+				var on = chart.isDatasetVisible( i );
+				it.cb.checked = on;
+				it.li.classList.toggle( 'is-off', ! on );
+			} );
+		}
+
+		function setVisible( visibleFn ) {
+			items.forEach( function ( it, i ) {
+				chart.setDatasetVisibility( i, visibleFn( i ) );
+			} );
+			chart.update();
+			sync();
+		}
+
+		var head = el( 'div', 'clasbpro-coupon-toggles__head' );
+		var title = el( 'h3', 'clasbpro-coupon-toggles__title', i18n.customers );
+		title.appendChild( el( 'span', 'clasbpro-coupon-toggles__total', String( cfg.datasets.length ) ) );
+		var bar = el( 'div', 'clasbpro-coupon-toggles__bar' );
+		var allBtn = el( 'button', 'clasbpro-coupon-toggles__btn', i18n.all );
+		var noneBtn = el( 'button', 'clasbpro-coupon-toggles__btn', i18n.none );
+		allBtn.type = noneBtn.type = 'button';
+		allBtn.addEventListener( 'click', function () { setVisible( function () { return true; } ); } );
+		noneBtn.addEventListener( 'click', function () { setVisible( function () { return false; } ); } );
+		bar.appendChild( allBtn );
+		bar.appendChild( noneBtn );
+		head.appendChild( title );
+		head.appendChild( bar );
+		box.appendChild( head );
+
+		var list = el( 'ul', 'clasbpro-coupon-toggles__list' );
+		cfg.datasets.forEach( function ( ds, i ) {
+			var li = el( 'li', 'clasbpro-coupon-toggles__item' );
+			var label = el( 'label', 'clasbpro-coupon-toggles__label' );
+			var cb = document.createElement( 'input' );
+			cb.type = 'checkbox';
+			cb.className = 'clasbpro-coupon-toggles__cb';
+			cb.checked = true;
+			cb.addEventListener( 'change', function () {
+				chart.setDatasetVisibility( i, cb.checked );
+				chart.update();
+				sync();
+			} );
+			var sw = el( 'span', 'clasbpro-coupon-toggles__swatch' );
+			sw.style.setProperty( '--lp-swatch', ds.borderColor );
+			var text = el( 'span', 'clasbpro-coupon-toggles__text' );
+			text.appendChild( el( 'span', 'clasbpro-coupon-toggles__name', ds.label ) );
+			label.appendChild( cb );
+			label.appendChild( sw );
+			label.appendChild( text );
+			var count = el( 'span', 'clasbpro-coupon-toggles__count', String( ds.remaining ) );
+			count.title = ds.remaining + ' ' + i18n.left;
+			var only = el( 'button', 'clasbpro-coupon-toggles__only', i18n.only );
+			only.type = 'button';
+			only.addEventListener( 'click', function () {
+				setVisible( function ( j ) { return j === i; } );
+			} );
+			li.appendChild( label );
+			li.appendChild( count );
+			li.appendChild( only );
+			list.appendChild( li );
+			items.push( { li: li, cb: cb } );
+		} );
+		box.appendChild( list );
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', init );
+	} else {
+		init();
+	}
+})();
