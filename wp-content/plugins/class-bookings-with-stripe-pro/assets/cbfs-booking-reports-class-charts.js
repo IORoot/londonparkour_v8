@@ -230,7 +230,7 @@
 
 	function init() {
 		var months = cfg.months || [];
-		var labels = monthLabels( months );
+		var labels = cfg.labels && cfg.labels.length ? cfg.labels : monthLabels( months );
 		var i18n = cfg.i18n || {};
 
 		initBarChart(

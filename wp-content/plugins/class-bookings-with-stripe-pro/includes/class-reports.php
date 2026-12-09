@@ -19,7 +19,7 @@ abstract class Reports {
 
 	private const PROFIT_RATES_OPTION = 'clasbpro_profit_rates';
 	private const PROFIT_RATES_ACTION = 'clasbpro_save_profit_rates';
-	private const CACHE_KEY     = 'clasbpro_reports_paid_bookings_v1';
+	private const CACHE_KEY     = 'clasbpro_reports_paid_bookings_v2';
 	private const CACHE_TTL     = 600;
 	private const CHART_MONTHS  = 12;
 
@@ -538,6 +538,7 @@ abstract class Reports {
 	private static function render_classes_view(): void {
 		$class_ids = self::published_class_ids();
 		$class_id  = self::selected_class_id();
+		$period    = self::selected_period();
 		?>
 		<section class="clasbpro-reports-panel" aria-labelledby="clasbpro-reports-class-picker-heading">
 			<div class="clasbpro-reports-panel__head clasbpro-reports-panel__head--split">
@@ -555,6 +556,11 @@ abstract class Reports {
 							<?php foreach ( $class_ids as $cid ) : ?>
 								<option value="<?php echo esc_attr( (string) $cid ); ?>"<?php selected( $class_id, $cid ); ?>><?php echo esc_html( get_the_title( $cid ) ); ?></option>
 							<?php endforeach; ?>
+						</select>
+						<label class="clasbpro-reports-year-form__label" for="clasbpro-reports-period"><?php esc_html_e( 'View by', 'class-bookings-with-stripe-pro' ); ?></label>
+						<select class="clasbpro-reports-year-form__select" id="clasbpro-reports-period" name="period" onchange="this.form.submit()">
+							<option value="month"<?php selected( $period, 'month' ); ?>><?php esc_html_e( 'Monthly', 'class-bookings-with-stripe-pro' ); ?></option>
+							<option value="week"<?php selected( $period, 'week' ); ?>><?php esc_html_e( 'Weekly', 'class-bookings-with-stripe-pro' ); ?></option>
 						</select>
 					</form>
 				<?php endif; ?>
@@ -607,11 +613,11 @@ abstract class Reports {
 
 				<div class="clasbpro-reports-charts-grid">
 					<div class="clasbpro-reports-chart-card">
-						<h3 class="clasbpro-reports-chart-card__title"><?php esc_html_e( 'Students per month', 'class-bookings-with-stripe-pro' ); ?></h3>
+						<h3 class="clasbpro-reports-chart-card__title"><?php echo 'week' === $period ? esc_html__( 'Students per week', 'class-bookings-with-stripe-pro' ) : esc_html__( 'Students per month', 'class-bookings-with-stripe-pro' ); ?></h3>
 						<div class="clasbpro-reports-chartjs clasbpro-reports-chartjs--compact"><canvas id="clasbpro-class-chart-students"></canvas></div>
 					</div>
 					<div class="clasbpro-reports-chart-card">
-						<h3 class="clasbpro-reports-chart-card__title"><?php esc_html_e( 'Revenue per month', 'class-bookings-with-stripe-pro' ); ?></h3>
+						<h3 class="clasbpro-reports-chart-card__title"><?php echo 'week' === $period ? esc_html__( 'Revenue per week', 'class-bookings-with-stripe-pro' ) : esc_html__( 'Revenue per month', 'class-bookings-with-stripe-pro' ); ?></h3>
 						<div class="clasbpro-reports-chartjs clasbpro-reports-chartjs--compact"><canvas id="clasbpro-class-chart-revenue"></canvas></div>
 					</div>
 					<div class="clasbpro-reports-chart-card">
@@ -734,6 +740,26 @@ abstract class Reports {
 		return array_map( 'intval', $ids );
 	}
 
+	/**
+	 * Time bucket for the per-class charts: 'month' (default) or 'week' (Monday-start).
+	 */
+	private static function selected_period(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter UI.
+		$requested = isset( $_GET['period'] ) ? sanitize_key( (string) wp_unslash( $_GET['period'] ) ) : 'month';
+		return 'week' === $requested ? 'week' : 'month';
+	}
+
+	/**
+	 * Monday (Y-m-d) of the week containing $ymd.
+	 */
+	private static function week_start( string $ymd ): string {
+		$ts = strtotime( $ymd . ' 12:00:00 UTC' );
+		if ( false === $ts ) {
+			return $ymd;
+		}
+		return gmdate( 'Y-m-d', strtotime( 'monday this week', $ts ) ?: $ts );
+	}
+
 	private static function selected_class_id(): int {
 		$ids = self::published_class_ids();
 		if ( empty( $ids ) ) {
@@ -797,6 +823,7 @@ abstract class Reports {
 				'name'        => $name,
 				'seats'       => $seats,
 				'amount'      => $amount,
+				'income'      => self::booking_income_pence( $booking_id, $amount ),
 				'created_gmt' => $created,
 			];
 		}
@@ -837,7 +864,7 @@ abstract class Reports {
 
 		foreach ( $rows as $row ) {
 			$total_students += (int) $row['seats'];
-			$total_revenue  += (int) $row['amount'];
+			$total_revenue  += (int) $row['income'];
 			if ( (string) $row['email'] !== '' && is_email( (string) $row['email'] ) ) {
 				$unique_emails[ (string) $row['email'] ] = true;
 			}
@@ -891,9 +918,35 @@ abstract class Reports {
 	private static function class_charts_payload( int $class_id ): array {
 		$class       = Helpers::get_class_data( $class_id );
 		$capacity    = (int) ( $class['capacity'] ?? 0 );
+		$period      = self::selected_period();
 		$months      = self::last_n_month_keys( self::CHART_MONTHS );
 		$range_start = $months[0] . '-01';
 		$range_end   = wp_date( 'Y-m-t' );
+
+		// Buckets: months (Y-m) or Monday-start weeks (Y-m-d) covering the same 12-month range.
+		if ( 'week' === $period ) {
+			$buckets = [];
+			$cursor  = self::week_start( $range_start );
+			$last    = self::week_start( wp_date( 'Y-m-d' ) );
+			while ( $cursor <= $last ) {
+				$buckets[] = $cursor;
+				$cursor    = gmdate( 'Y-m-d', strtotime( $cursor . ' 12:00:00 UTC +7 days' ) );
+			}
+			$labels = array_map(
+				static function ( string $monday ): string {
+					return wp_date( 'j M', (int) strtotime( $monday . ' 12:00:00 UTC' ) );
+				},
+				$buckets
+			);
+		} else {
+			$buckets = $months;
+			$labels  = array_map(
+				static function ( string $ym ): string {
+					return wp_date( "M 'y", (int) strtotime( $ym . '-01 12:00:00 UTC' ) );
+				},
+				$buckets
+			);
+		}
 
 		$rows = array_values(
 			array_filter(
@@ -908,8 +961,8 @@ abstract class Reports {
 			)
 		);
 
-		$students_monthly = array_fill_keys( $months, 0 );
-		$revenue_monthly  = array_fill_keys( $months, 0 );
+		$students_monthly = array_fill_keys( $buckets, 0 );
+		$revenue_monthly  = array_fill_keys( $buckets, 0 );
 		$session_seats    = [];
 		$dow_counts       = array_fill( 0, 7, 0 );
 		$dow_labels       = [
@@ -924,10 +977,10 @@ abstract class Reports {
 
 		foreach ( $rows as $row ) {
 			$date  = (string) $row['class_date'];
-			$month = substr( $date, 0, 7 );
+			$month = 'week' === $period ? self::week_start( $date ) : substr( $date, 0, 7 );
 			if ( isset( $students_monthly[ $month ] ) ) {
 				$students_monthly[ $month ] += (int) $row['seats'];
-				$revenue_monthly[ $month ]  += Helpers::from_stripe_amount( (int) $row['amount'] );
+				$revenue_monthly[ $month ]  += Helpers::from_stripe_amount( (int) $row['income'] );
 			}
 			if ( ! isset( $session_seats[ $date ] ) ) {
 				$session_seats[ $date ] = 0;
@@ -943,7 +996,7 @@ abstract class Reports {
 
 		$cumulative = [];
 		$running    = 0.0;
-		foreach ( $months as $month ) {
+		foreach ( $buckets as $month ) {
 			$running      += (float) $revenue_monthly[ $month ];
 			$cumulative[]  = round( $running, 2 );
 		}
@@ -961,7 +1014,9 @@ abstract class Reports {
 		}
 
 		return [
-			'months'            => $months,
+			'period'            => $period,
+			'months'            => $buckets,
+			'labels'            => $labels,
 			'studentsMonthly'   => array_values( $students_monthly ),
 			'revenueMonthly'    => array_values( $revenue_monthly ),
 			'cumulativeRevenue' => $cumulative,
@@ -1736,6 +1791,48 @@ abstract class Reports {
 	}
 
 	/**
+	 * Income to credit for a paid booking, in minor units.
+	 *
+	 * A card booking counts what was charged. A coupon-pack booking is charged £0, so it counts the pack's
+	 * price ÷ its uses (the money was taken when the pack was bought).
+	 */
+	private static function booking_income_pence( int $booking_id, int $amount ): int {
+		static $purchase_value = [];
+		if ( $amount > 0 ) {
+			return $amount;
+		}
+		$purchase_id = (int) get_post_meta( $booking_id, '_clasbpro_coupon_purchase_id', true );
+		if ( $purchase_id <= 0 ) {
+			$promo_id = (string) get_post_meta( $booking_id, '_clasbpro_pack_promo_id', true );
+			if ( '' !== $promo_id ) {
+				$found       = get_posts(
+					[
+						'post_type'      => CPT::PACK_PURCHASE_PT,
+						'post_status'    => 'any',
+						'posts_per_page' => 1,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Admin reports only.
+						'meta_key'       => '_clasbpro_stripe_promo_id',
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Admin reports only.
+						'meta_value'     => $promo_id,
+					]
+				);
+				$purchase_id = $found ? (int) $found[0] : 0;
+			}
+		}
+		if ( $purchase_id <= 0 ) {
+			return 0;
+		}
+		if ( ! isset( $purchase_value[ $purchase_id ] ) ) {
+			$uses                           = Packs::get_purchase_uses_total( $purchase_id );
+			$pack_paid                      = (int) get_post_meta( $purchase_id, '_clasbpro_amount_total', true );
+			$purchase_value[ $purchase_id ] = $uses > 0 ? (int) round( $pack_paid / $uses ) : 0;
+		}
+		return $purchase_value[ $purchase_id ];
+	}
+
+	/**
 	 * Coach wage rates (major units): wage per class date = min( students x per_student, cap ).
 	 *
 	 * @return array{per_student: float, cap: float}
@@ -1820,9 +1917,8 @@ abstract class Reports {
 			]
 		);
 
-		$class_info     = [];
-		$purchase_value = [];
-		$sessions       = [];
+		$class_info = [];
+		$sessions   = [];
 
 		$class_lookup = static function ( int $class_id ) use ( &$class_info ): array {
 			if ( ! isset( $class_info[ $class_id ] ) ) {
@@ -1862,40 +1958,10 @@ abstract class Reports {
 			}
 
 			$seats     = max( 1, (int) get_post_meta( $booking_id, '_clasbpro_seats', true ) );
-			$revenue   = (int) get_post_meta( $booking_id, '_clasbpro_amount_total', true );
-			$paid      = $revenue;
+			$paid      = (int) get_post_meta( $booking_id, '_clasbpro_amount_total', true );
+			$revenue   = self::booking_income_pence( $booking_id, $paid );
 			$is_coupon = '' !== (string) get_post_meta( $booking_id, '_clasbpro_pack_promo_id', true )
 				|| (int) get_post_meta( $booking_id, '_clasbpro_coupon_purchase_id', true ) > 0;
-			if ( $revenue <= 0 ) {
-				$purchase_id = (int) get_post_meta( $booking_id, '_clasbpro_coupon_purchase_id', true );
-				if ( $purchase_id <= 0 ) {
-					$promo_id = (string) get_post_meta( $booking_id, '_clasbpro_pack_promo_id', true );
-					if ( '' !== $promo_id ) {
-						$found       = get_posts(
-							[
-								'post_type'      => CPT::PACK_PURCHASE_PT,
-								'post_status'    => 'any',
-								'posts_per_page' => 1,
-								'fields'         => 'ids',
-								'no_found_rows'  => true,
-								// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin reports only.
-								'meta_key'       => '_clasbpro_stripe_promo_id',
-								// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Admin reports only.
-								'meta_value'     => $promo_id,
-							]
-						);
-						$purchase_id = $found ? (int) $found[0] : 0;
-					}
-				}
-				if ( $purchase_id > 0 ) {
-					if ( ! isset( $purchase_value[ $purchase_id ] ) ) {
-						$uses                          = Packs::get_purchase_uses_total( $purchase_id );
-						$pack_paid                     = (int) get_post_meta( $purchase_id, '_clasbpro_amount_total', true );
-						$purchase_value[ $purchase_id ] = $uses > 0 ? (int) round( $pack_paid / $uses ) : 0;
-					}
-					$revenue = $purchase_value[ $purchase_id ];
-				}
-			}
 
 			$key = $class_id . '|' . $date;
 			if ( ! isset( $sessions[ $key ] ) ) {
